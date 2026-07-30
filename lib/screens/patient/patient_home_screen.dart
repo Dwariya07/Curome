@@ -95,6 +95,30 @@ class _PatientHomeScreenState extends ConsumerState<PatientHomeScreen> {
     });
   }
 
+  Future<void> _confirmSos(AppState state) async {
+    final shouldStart = await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('Send emergency alert?'),
+            content: const Text(
+                'This will notify your emergency contacts. You can still cancel during the countdown.'),
+            actions: [
+              TextButton(
+                  onPressed: () => Navigator.pop(context, false),
+                  child: const Text('Cancel')),
+              ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.danger,
+                      foregroundColor: Colors.white),
+                  onPressed: () => Navigator.pop(context, true),
+                  child: const Text('Send SOS')),
+            ],
+          ),
+        ) ??
+        false;
+    if (shouldStart) _startSos(state);
+  }
+
   void _cancelSos() {
     _sosTimer?.cancel();
     setState(() => _sosCountdown = null);
@@ -107,13 +131,14 @@ class _PatientHomeScreenState extends ConsumerState<PatientHomeScreen> {
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(appStateProvider);
+    final savedMood = state.currentPatientMood;
 
     return Scaffold(
       backgroundColor: const Color(0xFFFAF7F2),
       body: Stack(
         children: [
-          _buildTab(),
-          if (!_moodSubmitted && state.shouldShowMoodCheck)
+          _buildTab(savedMood),
+          if (!_moodSubmitted && savedMood == null && state.shouldShowMoodCheck)
             _buildMoodModal(state),
           if (_moodToastVisible) _buildMoodToast(),
           if (_undoReminderId != null) _buildUndoToast(state),
@@ -123,23 +148,31 @@ class _PatientHomeScreenState extends ConsumerState<PatientHomeScreen> {
       ),
       bottomNavigationBar: Column(
         mainAxisSize: MainAxisSize.min,
-        children: [
-          PatientBottomNav(
-            active: _tab,
-            onSelect: _goTo,
-          ),
-          SOSButton(onTrigger: () => _startSos(state)),
-        ],
+        children: [PatientBottomNav(active: _tab, onSelect: _goTo)],
       ),
+      floatingActionButton: Semantics(
+        button: true,
+        label: 'SOS emergency help',
+        child: FloatingActionButton.extended(
+          heroTag: 'patient-sos',
+          onPressed: () => _confirmSos(state),
+          backgroundColor: AppColors.danger,
+          foregroundColor: Colors.white,
+          icon: const Icon(Icons.warning_amber_rounded, size: 28),
+          label: const Text('SOS',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+        ),
+      ),
+      floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
     );
   }
 
-  Widget _buildTab() {
+  Widget _buildTab(int? savedMood) {
     switch (_tab) {
       case PatientTab.home:
         return PatientHomeTab(
-          moodSubmitted: _moodSubmitted,
-          selectedMood: _selectedMood,
+          moodSubmitted: _moodSubmitted || savedMood != null,
+          selectedMood: _selectedMood ?? savedMood,
           onNavigate: _goTo,
           profileButton: Material(
             color: Colors.white.withValues(alpha: 0.2),
@@ -194,62 +227,84 @@ class _PatientHomeScreenState extends ConsumerState<PatientHomeScreen> {
             const SizedBox(height: 24),
             Wrap(
               alignment: WrapAlignment.center,
-              spacing: 8,
-              runSpacing: 8,
+              spacing: 12,
+              runSpacing: 16,
               children: [
                 for (final opt in [
                   (
                     1,
                     'Very Sad',
-                    Icons.sentiment_very_dissatisfied,
+                    '😢',
                     const Color(0xFF6B7280)
                   ),
                   (
                     2,
                     'Sad',
-                    Icons.sentiment_dissatisfied,
+                    '😟',
                     const Color(0xFFD97706)
                   ),
-                  (3, 'Okay', Icons.sentiment_neutral, const Color(0xFFCA8A04)),
+                  (3, 'Okay', '😐', const Color(0xFFCA8A04)),
                   (
                     4,
                     'Good',
-                    Icons.sentiment_satisfied,
+                    '🙂',
                     const Color(0xFF0D9488)
                   ),
                   (
                     5,
                     'Happy',
-                    Icons.sentiment_very_satisfied,
+                    '😊',
                     const Color(0xFF16A34A)
                   ),
                 ])
-                  GestureDetector(
-                    onTap: () => _submitMood(opt.$1, state),
-                    child: Container(
-                      width: 62,
-                      height: 74,
-                      decoration: BoxDecoration(
-                        color: AppColors.patientBg,
+                  Semantics(
+                    button: true,
+                    label: 'Select mood: ${opt.$2}',
+                    child: Material(
+                      color: Colors.transparent,
+                      child: InkWell(
                         borderRadius: BorderRadius.circular(16),
-                        boxShadow: [
-                          BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.08),
-                              blurRadius: 3),
-                        ],
-                      ),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(opt.$3, color: opt.$4, size: 26),
-                          const SizedBox(height: 4),
-                          Text(opt.$2,
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w600,
-                                  color: Color(0xFF1F2937))),
-                        ],
+                        onTap: () => _submitMood(opt.$1, state),
+                        child: Container(
+                          width: 84,
+                          height: 128,
+                          decoration: BoxDecoration(
+                            color: AppColors.patientBg,
+                            borderRadius: BorderRadius.circular(16),
+                            boxShadow: [
+                              BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.08),
+                                  blurRadius: 3),
+                            ],
+                          ),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              SizedBox(
+                                height: 68,
+                                child: Center(
+                                  child: Text(opt.$3,
+                                      style: const TextStyle(fontSize: 54)),
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Expanded(
+                                child: Center(
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Text(opt.$2,
+                                        textAlign: TextAlign.center,
+                                        maxLines: 1,
+                                        style: const TextStyle(
+                                            fontSize: 16,
+                                            fontWeight: FontWeight.w600,
+                                            color: Color(0xFF1F2937))),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
                     ),
                   ),

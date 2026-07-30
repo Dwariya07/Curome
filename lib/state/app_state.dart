@@ -16,6 +16,7 @@ String formatNow() => DateFormat('EEEE, d MMMM y').format(DateTime.now());
 class AppState extends ChangeNotifier {
   static const _accountsPrefsKey = 'curome_accounts_v1';
   static const _moodCheckPrefsKey = 'curome_mood_checks_v1';
+  static const _moodValuesPrefsKey = 'curome_mood_values_v1';
   static const _assignmentsPrefsKey = 'curome_assignments_v1';
   static const _doctorAvailabilityPrefsKey = 'curome_doctor_availability_v1';
 
@@ -64,6 +65,7 @@ class AppState extends ChangeNotifier {
   String generatedPatientId = '';
   String currentAccountEmail = '';
   final Map<String, String> _lastMoodCheckByPatient = {};
+  final Map<String, int> _lastMoodValueByPatient = {};
 
   Future<void> ensureAuthLoaded() async {
     if (_accountsLoaded) return;
@@ -90,6 +92,18 @@ class AppState extends ChangeNotifier {
           ..clear()
           ..addAll(decoded.map((key, value) =>
               MapEntry(key.toString(), value?.toString() ?? '')));
+      }
+    }
+
+    final rawMoodValues = prefs.getString(_moodValuesPrefsKey);
+    if (rawMoodValues != null && rawMoodValues.isNotEmpty) {
+      final decoded = jsonDecode(rawMoodValues);
+      if (decoded is Map) {
+        _lastMoodValueByPatient
+          ..clear()
+          ..addAll(decoded.map((key, value) =>
+              MapEntry(key.toString(), int.tryParse(value.toString()) ?? 0)));
+        _lastMoodValueByPatient.removeWhere((_, value) => value == 0);
       }
     }
 
@@ -130,6 +144,11 @@ class AppState extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(
         _moodCheckPrefsKey, jsonEncode(_lastMoodCheckByPatient));
+  }
+
+  Future<void> _saveMoodValues() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_moodValuesPrefsKey, jsonEncode(_lastMoodValueByPatient));
   }
 
   Future<void> _saveAssignments() async {
@@ -787,6 +806,14 @@ class AppState extends ChangeNotifier {
     return _lastMoodCheckByPatient[patientKey] != _todayKey;
   }
 
+  int? get currentPatientMood {
+    final patientKey = _currentPatientMoodKey;
+    if (patientKey.isEmpty || _lastMoodCheckByPatient[patientKey] != _todayKey) {
+      return null;
+    }
+    return _lastMoodValueByPatient[patientKey];
+  }
+
   List<ChatMessage> get caregiverDoctorThread {
     if (currentAccountEmail.isEmpty) return const [];
     final thread = docCgThreads[_docCgThreadKey(currentAccountEmail)];
@@ -890,7 +917,9 @@ class AppState extends ChangeNotifier {
     final patientKey = _currentPatientMoodKey;
     if (patientKey.isNotEmpty) {
       _lastMoodCheckByPatient[patientKey] = _todayKey;
+      _lastMoodValueByPatient[patientKey] = mood;
       unawaited(_saveMoodCheckDates());
+      unawaited(_saveMoodValues());
     }
     notifyListeners();
   }

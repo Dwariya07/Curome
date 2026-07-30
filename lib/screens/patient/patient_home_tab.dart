@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 import 'package:curome/state/app_state.dart';
 import 'package:curome/constants/constants.dart';
 import 'package:curome/models/models.dart';
@@ -19,6 +20,35 @@ int _parseTimeToMinutes(String timeStr) {
   return h * 60 + m;
 }
 
+String _formatTwelveHourTime(String value) {
+  final minutes = _parseTimeToMinutes(value);
+  if (minutes < 0) return value;
+  final hour = minutes ~/ 60;
+  final minute = minutes % 60;
+  final displayHour = hour == 0 ? 12 : (hour > 12 ? hour - 12 : hour);
+  final suffix = hour >= 12 ? 'PM' : 'AM';
+  return '$displayHour:${minute.toString().padLeft(2, '0')} $suffix';
+}
+
+bool _isToday(String date) {
+  final today = DateUtils.dateOnly(DateTime.now());
+  final parsers = [
+    DateFormat('yyyy-MM-dd'),
+    DateFormat('d MMMM y'),
+    DateFormat('d MMM y'),
+    DateFormat('d/M/y'),
+    DateFormat('dd/MM/y'),
+  ];
+  for (final parser in parsers) {
+    try {
+      if (DateUtils.isSameDay(parser.parseStrict(date), today)) return true;
+    } on FormatException {
+      // Try the next format used by the existing appointment data.
+    }
+  }
+  return false;
+}
+
 class PatientHomeTab extends ConsumerWidget {
   final bool moodSubmitted;
   final int? selectedMood;
@@ -33,9 +63,39 @@ class PatientHomeTab extends ConsumerWidget {
     required this.profileButton,
   });
 
-  void _confirmReminder(
-      BuildContext context, String id, String label, AppState state) {
+String getGreeting() {
+  final hour = DateTime.now().hour;
+
+  if (hour < 12) {
+    return 'Good Morning,';
+  } else if (hour < 17) {
+    return 'Good Afternoon,';
+  } else {
+    return 'Good Evening,';
+  }
+}
+
+  Future<void> _confirmReminder(
+      BuildContext context, String id, String label, AppState state) async {
+    final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('Mark medicine as taken?'),
+            content: Text('Have you taken $label?'),
+            actions: [
+              TextButton(
+                  onPressed: () => Navigator.pop(context, false),
+                  child: const Text('Not yet')),
+              ElevatedButton(
+                  onPressed: () => Navigator.pop(context, true),
+                  child: const Text('Yes, I took it')),
+            ],
+          ),
+        ) ??
+        false;
+    if (!confirmed) return;
     state.takeMedicationReminder(id);
+    if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text('$label marked as taken. Caregiver notified.'),
@@ -55,11 +115,18 @@ class PatientHomeTab extends ConsumerWidget {
         break;
       }
     }
-    final allDone = reminders.isNotEmpty && reminders.every((r) => r.confirmed);
+    AppointmentSlot? todayAppointment;
+    for (final slot in state.confirmedSlots) {
+      if (_isToday(slot.date)) {
+        todayAppointment = slot;
+        break;
+      }
+    }
 
     final nowMinutes = TimeOfDay.now().hour * 60 + TimeOfDay.now().minute;
     AppointmentSlot? upcomingIn1h;
     for (final s in state.confirmedSlots) {
+      if (!_isToday(s.date)) continue;
       final mins = _parseTimeToMinutes(s.time);
       if (mins == -1) continue;
       final diff = mins - nowMinutes;
@@ -90,7 +157,7 @@ class PatientHomeTab extends ConsumerWidget {
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        'Reminder: Your appointment is in less than 1 hour at ${upcomingIn1h.time}',
+                        'Reminder: Your appointment is in less than 1 hour at ${_formatTwelveHourTime(upcomingIn1h.time)}',
                         style: const TextStyle(
                             color: Colors.white,
                             fontSize: 13,
@@ -111,32 +178,58 @@ class PatientHomeTab extends ConsumerWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('Good morning,',
-                            style:
-                                TextStyle(color: Colors.white70, fontSize: 15)),
-                        Text(state.patientFirstName,
-                            style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 30,
-                                fontWeight: FontWeight.w900)),
-                        const SizedBox(height: 4),
-                        Text(formatNow(),
-                            style: const TextStyle(
-                                color: Colors.white60, fontSize: 12)),
+                        Text(
+                          getGreeting(),
+                          style: const TextStyle(
+                            color: Colors.white70,
+                            fontSize: 16,
+                          ),
+                        ),
+
+                        Text(
+                          state.patientFirstName,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 32,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+
+                        Text(
+                          'Today is ${DateFormat('EEEE').format(DateTime.now())}',
+                          style: const TextStyle(
+                            color: Colors.white70,
+                            fontSize: 16,
+                         ),
+                        ),
+
+                        Text(
+                          DateFormat('MMMM d, yyyy').format(DateTime.now()),
+                          style: const TextStyle(
+                            color: Colors.white70,
+                            fontSize: 16,
+                          ),
+                        ),
                       ],
                     ),
                   ),
                   profileButton,
                   const SizedBox(width: 8),
-                  IconButton(
-                    onPressed: () {
-                      state.logout();
-                      Navigator.pushNamedAndRemoveUntil(
-                          context, '/login', (r) => false);
-                    },
-                    icon: const Icon(Icons.logout, color: Colors.white),
-                    style: IconButton.styleFrom(
-                        backgroundColor: Colors.white.withValues(alpha: 0.2)),
+                  Semantics(
+                    button: true,
+                    label: 'Sign out',
+                    child: IconButton(
+                      tooltip: 'Sign out',
+                      onPressed: () {
+                        state.logout();
+                        Navigator.pushNamedAndRemoveUntil(
+                            context, '/login', (r) => false);
+                      },
+                      icon: const Icon(Icons.logout, color: Colors.white),
+                      style: IconButton.styleFrom(
+                          backgroundColor:
+                              Colors.white.withValues(alpha: 0.2)),
+                    ),
                   ),
                 ],
               ),
@@ -150,7 +243,7 @@ class PatientHomeTab extends ConsumerWidget {
                     Container(
                       width: double.infinity,
                       padding: const EdgeInsets.all(18),
-                      margin: const EdgeInsets.only(bottom: 14),
+                      margin: const EdgeInsets.only(bottom: 16),
                       decoration: BoxDecoration(
                         color: Colors.white,
                         border: Border.all(color: AppColors.patientBorder),
@@ -159,12 +252,12 @@ class PatientHomeTab extends ConsumerWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('HOW YOU FEEL TODAY',
+                          Text('How do you feel today?',
                               style: TextStyle(
-                                  fontSize: 11,
+                                  fontSize: 20,
                                   fontWeight: FontWeight.bold,
                                   color: Colors.grey.shade500,
-                                  letterSpacing: 1)),
+                                  letterSpacing: 0)),
                           const SizedBox(height: 8),
                           Row(
                             children: [
@@ -173,7 +266,7 @@ class PatientHomeTab extends ConsumerWidget {
                               const SizedBox(width: 10),
                               Text(moodLabels[selectedMood!] ?? '',
                                   style: const TextStyle(
-                                      fontSize: 20,
+                                  fontSize: 22,
                                       fontWeight: FontWeight.bold,
                                       color: AppColors.patientText)),
                             ],
@@ -181,44 +274,31 @@ class PatientHomeTab extends ConsumerWidget {
                         ],
                       ),
                     ),
-                  _medicineCard(
-                      context, state, nextReminder, reminders, allDone),
-                  const SizedBox(height: 12),
-                  _navCard(
-                    icon: Icons.medication,
-                    iconColor: AppColors.patientAmber,
-                    title: 'Take Medicine',
-                    subtitle: reminders.isEmpty
-                        ? 'No medications scheduled'
-                        : reminders.where((r) => !r.confirmed).isNotEmpty
-                            ? '${reminders.where((r) => !r.confirmed).length} medicine left today'
-                            : 'All done for today',
+                  _tappableSummaryCard(
+                    label: 'Medicines. Tap to view all medicines.',
                     onTap: () => onNavigate(PatientTab.medicines),
+                    child: _medicineCard(context, state, nextReminder),
                   ),
-                  const SizedBox(height: 12),
-                  _navCard(
-                    icon: Icons.calendar_month,
-                    iconColor: AppColors.purple,
-                    title: 'My Appointments',
-                    subtitle: state.confirmedSlots.isNotEmpty
-                        ? 'Next: ${state.confirmedSlots.first.date}'
-                        : 'No visits coming up',
+                  const SizedBox(height: 16),
+                  _tappableSummaryCard(
+                    label: 'Appointments. Tap to view all appointments.',
                     onTap: () => onNavigate(PatientTab.appointments),
+                    child: _appointmentCard(context, todayAppointment),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 16),
                   _navCard(
                     icon: Icons.chat_bubble_outline,
                     iconColor: AppColors.teal,
-                    title: 'Get Help',
+                    title: 'Need Help?',
                     subtitle: 'Questions? Talk to your helper',
                     onTap: () => onNavigate(PatientTab.chatbot),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 16),
                   _navCard(
-                    icon: Icons.message,
+                    icon: Icons.phone_in_talk,
                     iconColor: AppColors.indigo,
-                    title: 'Messages',
-                    subtitle: 'Talk to your doctor or caregiver',
+                    title: 'Talk to Caregiver',
+                    subtitle: 'Call or message your caregiver',
                     onTap: () => onNavigate(PatientTab.messages),
                   ),
                   const SizedBox(height: 160),
@@ -231,12 +311,13 @@ class PatientHomeTab extends ConsumerWidget {
     );
   }
 
-  Widget _medicineCard(BuildContext context, AppState state,
-      Reminder? nextReminder, List<Reminder> reminders, bool allDone) {
-    if (reminders.isEmpty) {
+  Widget _medicineCard(
+      BuildContext context, AppState state, Reminder? nextReminder) {
+    if (nextReminder == null) {
       return Container(
         width: double.infinity,
-        padding: const EdgeInsets.all(18),
+        constraints: const BoxConstraints(minHeight: 120),
+        padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
           color: AppColors.patientBg,
           border: Border.all(color: AppColors.patientBorder, width: 2),
@@ -245,18 +326,33 @@ class PatientHomeTab extends ConsumerWidget {
         child: Row(
           children: [
             Icon(Icons.medication_outlined,
-                size: 28, color: Colors.grey.shade300),
-            const SizedBox(width: 12),
+                size: 32, color: AppColors.patientAmber),
+            const SizedBox(width: 16),
             const Expanded(
-              child: Text('No medications scheduled.',
-                  style: TextStyle(fontSize: 16, color: Colors.grey)),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Medicines',
+                      style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.patientText)),
+                  SizedBox(height: 4),
+                  Text("You don't need to take any medicine right now.",
+                      style: TextStyle(fontSize: 16, color: AppColors.patientText)),
+                  SizedBox(height: 4),
+                  Text('Tap to view all medicines.',
+                      style: TextStyle(fontSize: 16, color: Color(0xFF555555))),
+                ],
+              ),
             ),
           ],
         ),
       );
     }
-    if (nextReminder != null) {
-      return Container(
+    final reminder = nextReminder;
+    return Container(
         width: double.infinity,
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
@@ -279,15 +375,15 @@ class PatientHomeTab extends ConsumerWidget {
               ],
             ),
             const SizedBox(height: 10),
-            Text(nextReminder.label,
+            Text(reminder.label,
                 style: const TextStyle(
                     fontSize: 24,
                     fontWeight: FontWeight.w900,
                     color: AppColors.patientText)),
-            Text(nextReminder.time,
+            Text(reminder.time,
                 style: const TextStyle(fontSize: 16, color: Color(0xFF555555))),
-            if (nextReminder.date.isNotEmpty)
-              Text(nextReminder.date,
+            if (reminder.date.isNotEmpty)
+              Text(reminder.date,
                   style:
                       const TextStyle(fontSize: 14, color: Color(0xFF777777))),
             const SizedBox(height: 14),
@@ -296,7 +392,7 @@ class PatientHomeTab extends ConsumerWidget {
               height: 60,
               child: ElevatedButton.icon(
                 onPressed: () => _confirmReminder(
-                    context, nextReminder.id, nextReminder.label, state),
+                    context, reminder.id, reminder.label, state),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFFD97706),
                   shape: RoundedRectangleBorder(
@@ -313,35 +409,127 @@ class PatientHomeTab extends ConsumerWidget {
           ],
         ),
       );
+  }
+
+  Widget _appointmentCard(
+      BuildContext context, AppointmentSlot? appointment) {
+    final textScaler = MediaQuery.textScalerOf(context);
+    if (appointment == null) {
+      return _statusCard(
+        icon: Icons.calendar_today_outlined,
+        title: 'Appointments',
+        message: 'You have no appointments today.',
+        secondary: 'Tap to view all appointments.',
+      );
     }
+    return Semantics(
+      label: 'Today\'s appointment at ${appointment.time}',
+      child: Container(
+        width: double.infinity,
+        constraints: const BoxConstraints(minHeight: 120),
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: const Color(0xFFF5F3FF),
+          border: Border.all(color: AppColors.purple, width: 2),
+          borderRadius: BorderRadius.circular(AppSizes.radiusMd),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Your appointment today',
+                style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.patientText)),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                const Icon(Icons.schedule, size: 28, color: AppColors.purple),
+                const SizedBox(width: 10),
+                Text(_formatTwelveHourTime(appointment.time),
+                    textScaler: textScaler,
+                    style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.patientText)),
+              ],
+            ),
+            if (appointment.title?.isNotEmpty ?? false) ...[
+              const SizedBox(height: 4),
+              Text(appointment.title!,
+                  style: const TextStyle(
+                      fontSize: 16, color: AppColors.patientText)),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _statusCard({
+    required IconData icon,
+    required String title,
+    required String message,
+    String? secondary,
+  }) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(18),
+      constraints: const BoxConstraints(minHeight: 120),
+      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: const Color(0xFFF0FDF4),
-        border: Border.all(color: Colors.green.shade600, width: 2),
+        color: Colors.white,
+        border: Border.all(color: AppColors.patientBorder, width: 2),
         borderRadius: BorderRadius.circular(AppSizes.radiusMd),
       ),
       child: Row(
         children: [
-          Icon(Icons.check_circle, size: 32, color: Colors.green.shade600),
-          const SizedBox(width: 14),
+          Icon(icon, size: 32, color: AppColors.purple),
+          const SizedBox(width: 16),
           Expanded(
             child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('All medicines taken!',
-                    style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.green.shade700)),
-                Text('Great job today, ${state.patientFirstName}.',
+                Text(title,
                     style: const TextStyle(
-                        fontSize: 15, color: Color(0xFF555555))),
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.patientText)),
+                const SizedBox(height: 4),
+                Text(message,
+                    style: const TextStyle(
+                        fontSize: 16, color: AppColors.patientText)),
+                if (secondary != null) ...[
+                  const SizedBox(height: 4),
+                  Text(secondary,
+                      style: const TextStyle(
+                          fontSize: 16, color: Color(0xFF555555))),
+                ],
               ],
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _tappableSummaryCard({
+    required String label,
+    required VoidCallback onTap,
+    required Widget child,
+  }) {
+    return Semantics(
+      button: true,
+      label: label,
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(AppSizes.radiusMd),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(AppSizes.radiusMd),
+          child: child,
+        ),
       ),
     );
   }
@@ -353,13 +541,17 @@ class PatientHomeTab extends ConsumerWidget {
     required String subtitle,
     required VoidCallback onTap,
   }) {
-    return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(AppSizes.radiusMd),
-      child: InkWell(
+    return Semantics(
+      button: true,
+      label: '$title. $subtitle',
+      child: Material(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(AppSizes.radiusMd),
+        child: InkWell(
         borderRadius: BorderRadius.circular(AppSizes.radiusMd),
         onTap: onTap,
-        child: Container(
+          child: Container(
+          constraints: const BoxConstraints(minHeight: 120),
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
             border: Border.all(color: AppColors.patientBorder, width: 2),
@@ -378,14 +570,15 @@ class PatientHomeTab extends ConsumerWidget {
                             fontSize: 19,
                             fontWeight: FontWeight.bold,
                             color: AppColors.patientText)),
-                    Text(subtitle,
-                        style: const TextStyle(
-                            fontSize: 14, color: Color(0xFF666666))),
+                  Text(subtitle,
+                      style: const TextStyle(
+                            fontSize: 16, color: Color(0xFF555555))),
                   ],
                 ),
               ),
               const Icon(Icons.chevron_right, color: Colors.grey),
             ],
+          ),
           ),
         ),
       ),

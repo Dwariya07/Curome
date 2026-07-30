@@ -42,6 +42,7 @@ class CuroMeApp extends StatelessWidget {
       theme: ThemeData(
         useMaterial3: true,
         fontFamily: 'Roboto',
+        materialTapTargetSize: MaterialTapTargetSize.padded,
         scaffoldBackgroundColor: AppColors.greyBg,
         colorScheme: ColorScheme.fromSeed(
           seedColor: AppColors.indigo,

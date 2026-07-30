@@ -66,7 +66,7 @@ class _CaregiverVisitNotesTabState
                     ),
                     const SizedBox(height: 8),
                     DropdownButtonFormField<String>(
-                      value: _selectedDoctorEmail,
+                      initialValue: _selectedDoctorEmail,
                       isExpanded: true,
                       decoration: const InputDecoration(
                         labelText: 'Send to doctor',

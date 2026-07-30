@@ -91,7 +91,7 @@ class PatientBottomNav extends StatelessWidget {
       (PatientTab.medicines, 'Medicines', Icons.medication),
       (PatientTab.appointments, 'Appointments', Icons.calendar_month),
       (PatientTab.chatbot, 'Help', Icons.chat_bubble_outline),
-      (PatientTab.messages, 'Messages', Icons.message),
+      (PatientTab.messages, 'Talk', Icons.phone_in_talk),
     ];
     return Container(
       decoration: const BoxDecoration(
@@ -103,7 +103,11 @@ class PatientBottomNav extends StatelessWidget {
         children: tabs.map((t) {
           final selected = active == t.$1;
           return Expanded(
-            child: InkWell(
+            child: Semantics(
+              button: true,
+              selected: selected,
+              label: '${t.$2}${selected ? ', current page' : ''}',
+              child: InkWell(
               onTap: () => onSelect(t.$1),
               child: Container(
                 color: selected ? const Color(0xFFFFF8F0) : Colors.white,
@@ -111,6 +115,14 @@ class PatientBottomNav extends StatelessWidget {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    Container(
+                      height: 3,
+                      width: 28,
+                      color: selected
+                          ? const Color(0xFFD97706)
+                          : Colors.transparent,
+                    ),
+                    const SizedBox(height: 4),
                     Icon(t.$3,
                         color: selected
                             ? const Color(0xFFD97706)
@@ -127,6 +139,7 @@ class PatientBottomNav extends StatelessWidget {
                   ],
                 ),
               ),
+            ),
             ),
           );
         }).toList(),
