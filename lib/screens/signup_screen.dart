@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:curome/state/app_state.dart';
 import 'package:curome/constants/constants.dart';
@@ -17,6 +18,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
   final _nameCtrl = TextEditingController();
   final _ageCtrl = TextEditingController();
   final _phoneCtrl = TextEditingController();
+  final _phoneFocusNode = FocusNode();
   final _emailCtrl = TextEditingController();
   final _passwordCtrl = TextEditingController();
   final _confirmCtrl = TextEditingController();
@@ -41,6 +43,12 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
   Map<String, String> _errors = {};
 
   @override
+  void initState() {
+    super.initState();
+    _phoneFocusNode.addListener(_validatePhoneOnFocusChange);
+  }
+
+  @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     final arg = ModalRoute.of(context)?.settings.arguments;
@@ -63,6 +71,9 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
     ]) {
       c.dispose();
     }
+    _phoneFocusNode
+      ..removeListener(_validatePhoneOnFocusChange)
+      ..dispose();
     super.dispose();
   }
 
@@ -74,6 +85,28 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
               ? AppColors.teal
               : AppColors.purple;
 
+  String? _nepalPhoneError(String value) {
+    if (!RegExp(r'^(97|98)\d{8}$').hasMatch(value)) {
+      return 'Please enter a valid 10-digit Nepal mobile number.';
+    }
+    return null;
+  }
+
+  void _validatePhoneOnFocusChange() {
+    setState(() {
+      if (_phoneFocusNode.hasFocus) {
+        _errors.remove('phone');
+      } else {
+        final error = _nepalPhoneError(_phoneCtrl.text);
+        if (error == null) {
+          _errors.remove('phone');
+        } else {
+          _errors['phone'] = error;
+        }
+      }
+    });
+  }
+
   Future<void> _submit() async {
     final errors = <String, String>{};
     if (_nameCtrl.text.trim().isEmpty) {
@@ -84,7 +117,8 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
       errors['age'] = 'Please enter a valid age (1–120).';
     }
     if (_gender == null) errors['gender'] = 'Please select a gender.';
-    if (_phoneCtrl.text.trim().isEmpty) errors['phone'] = 'Phone is required.';
+    final phoneError = _nepalPhoneError(_phoneCtrl.text);
+    if (phoneError != null) errors['phone'] = phoneError;
     final email = _emailCtrl.text.trim();
     if (email.isEmpty) {
       errors['email'] = 'Email is required.';
@@ -137,7 +171,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
       name: _nameCtrl.text.trim(),
       age: age,
       gender: _gender,
-      phone: _phoneCtrl.text.trim(),
+      phone: '+977${_phoneCtrl.text}',
       specialization: _specializationCtrl.text.trim().isEmpty
           ? null
           : _specializationCtrl.text.trim(),
@@ -258,8 +292,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
                           type: TextInputType.number, error: _errors['age']),
                       _genderPicker(),
                       if (_errors['gender'] != null) _err(_errors['gender']!),
-                      _field('Phone Number', _phoneCtrl, '+977 9841234567',
-                          type: TextInputType.phone, error: _errors['phone']),
+                      _phoneField(),
                       _field('Email Address', _emailCtrl, 'henry@email.com',
                           type: TextInputType.emailAddress,
                           error: _errors['email']),
@@ -423,6 +456,65 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
             decoration: _inputDec(hint),
           ),
           if (error != null) _err(error),
+        ],
+      ),
+    );
+  }
+
+  Widget _phoneField() {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('Phone Number',
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 6),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                height: 50,
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  border: Border.all(color: Colors.grey.shade200),
+                  borderRadius: BorderRadius.circular(AppSizes.radiusMd),
+                ),
+                child: DropdownButtonHideUnderline(
+                  child: DropdownButton<String>(
+                    value: '+977',
+                    icon: const Icon(Icons.arrow_drop_down),
+                    borderRadius: BorderRadius.circular(AppSizes.radiusMd),
+                    onChanged: (_) {},
+                    items: const [
+                      DropdownMenuItem(
+                        value: '+977',
+                        child: Text('🇳🇵 Nepal (+977)',
+                            style: TextStyle(fontSize: 13)),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: TextField(
+                  controller: _phoneCtrl,
+                  focusNode: _phoneFocusNode,
+                  keyboardType: TextInputType.phone,
+                  inputFormatters: [
+                    FilteringTextInputFormatter.digitsOnly,
+                    LengthLimitingTextInputFormatter(10),
+                  ],
+                  decoration: _inputDec('9841234567').copyWith(
+                    errorText: _errors['phone'],
+                    errorStyle: const TextStyle(fontSize: 12),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ],
       ),
     );
