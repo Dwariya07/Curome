@@ -885,6 +885,13 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  bool isAuthorizedFor(Role expectedRole) {
+    final account = currentAccount;
+    return account != null &&
+        role == expectedRole &&
+        account.role == expectedRole;
+  }
+
   Future<void> deleteCurrentAccount() async {
     final account = currentAccount;
     if (account == null) return;

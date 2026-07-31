@@ -85,7 +85,7 @@ class LoginScreen extends ConsumerWidget {
                 const SizedBox(height: 14),
                 RoleCard(
                   role: Role.clinicAdmin,
-                  label: 'Clinic Admin',
+                  label: 'Admin',
                   icon: Icons.local_hospital_outlined,
                   color: AppColors.teal,
                   onSelect: (r) => Navigator.pushNamed(

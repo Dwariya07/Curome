@@ -73,7 +73,29 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
       return;
     }
 
+    if (match.role != _role) {
+      state.logout();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(_roleMismatchMessage(match.role))),
+      );
+      return;
+    }
+
     Navigator.pushReplacementNamed(context, _dashboardRoute(match.role));
+  }
+
+  String _roleMismatchMessage(Role role) {
+    switch (role) {
+      case Role.doctor:
+        return 'This account is registered as a Doctor. Please sign in through the Doctor Login page.';
+      case Role.caregiver:
+        return 'This account is registered as a Caregiver. Please sign in through the Caregiver Login page.';
+      case Role.patient:
+        return 'This account is registered as a Patient. Please sign in through the Patient Login page.';
+      case Role.clinicAdmin:
+        return 'This account is registered as an Administrator. Please sign in through the Admin Login page.';
+    }
   }
 
   String _dashboardRoute(Role r) {
@@ -98,7 +120,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
       case Role.patient:
         return 'Patient';
       case Role.clinicAdmin:
-        return 'Clinic Admin';
+        return 'Admin';
     }
   }
 

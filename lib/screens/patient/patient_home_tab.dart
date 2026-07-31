@@ -323,12 +323,12 @@ String getGreeting() {
           border: Border.all(color: AppColors.patientBorder, width: 2),
           borderRadius: BorderRadius.circular(AppSizes.radiusMd),
         ),
-        child: Row(
+        child: const Row(
           children: [
             Icon(Icons.medication_outlined,
                 size: 32, color: AppColors.patientAmber),
-            const SizedBox(width: 16),
-            const Expanded(
+            SizedBox(width: 16),
+            Expanded(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.start,
