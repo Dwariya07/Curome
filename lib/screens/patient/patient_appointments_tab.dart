@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 import 'package:curome/state/app_state.dart';
 import 'package:curome/constants/constants.dart';
 import 'package:curome/models/models.dart';
@@ -12,6 +13,24 @@ class PatientAppointmentsTab extends ConsumerWidget {
   const PatientAppointmentsTab(
       {super.key, required this.onBack, required this.onHome});
 
+  bool _isToday(String date) {
+    final today = DateUtils.dateOnly(DateTime.now());
+    for (final parser in [
+      DateFormat('yyyy-MM-dd'),
+      DateFormat('d MMMM y'),
+      DateFormat('d MMM y'),
+      DateFormat('d/M/y'),
+      DateFormat('dd/MM/y'),
+    ]) {
+      try {
+        if (DateUtils.isSameDay(parser.parseStrict(date), today)) return true;
+      } on FormatException {
+        // Keep supporting the date formats already used by appointment data.
+      }
+    }
+    return false;
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(appStateProvider);
@@ -19,7 +38,9 @@ class PatientAppointmentsTab extends ConsumerWidget {
       ...state.confirmedSlots,
       ...state.cancelledSlots,
     ];
-    final appointmentsByDoctor = state.slotsByDoctor(appointments);
+    final todayAppointments = appointments.where((s) => _isToday(s.date)).toList();
+    final futureAppointments =
+        appointments.where((s) => !_isToday(s.date)).toList();
 
     return Column(
       children: [
@@ -41,7 +62,7 @@ class PatientAppointmentsTab extends ConsumerWidget {
                             size: 56, color: AppColors.purple),
                         const SizedBox(height: 12),
                         Text(
-                          'No visits coming up. Your caregiver will let you know.',
+                          'You have no appointments today. Your caregiver will let you know when a visit is arranged.',
                           textAlign: TextAlign.center,
                           style: TextStyle(
                               fontSize: 16, color: Colors.grey.shade600),
@@ -53,10 +74,25 @@ class PatientAppointmentsTab extends ConsumerWidget {
               : ListView(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 160),
                   children: [
-                    for (final entry in appointmentsByDoctor.entries) ...[
-                      _doctorSubLabel(
-                          state.doctorDisplayNameForEmail(entry.key)),
-                      for (final s in entry.value) _appointmentCard(state, s),
+                    const Text('Your appointments',
+                        style: TextStyle(
+                            fontSize: 24,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.patientText)),
+                    const SizedBox(height: 4),
+                    const Text('We will remind you before each visit.',
+                        style: TextStyle(
+                            fontSize: 16, color: AppColors.patientSubtext)),
+                    const SizedBox(height: 20),
+                    if (todayAppointments.isNotEmpty) ...[
+                      _sectionTitle('Today'),
+                      for (final slot in todayAppointments)
+                        _appointmentCard(state, slot),
+                    ],
+                    if (futureAppointments.isNotEmpty) ...[
+                      _sectionTitle('Coming up'),
+                      for (final slot in futureAppointments)
+                        _appointmentCard(state, slot),
                     ],
                   ],
                 ),
@@ -65,20 +101,13 @@ class PatientAppointmentsTab extends ConsumerWidget {
     );
   }
 
-  Widget _doctorSubLabel(String text) => Padding(
-        padding: const EdgeInsets.only(bottom: 8, top: 4),
-        child: Row(
-          children: [
-            const Icon(Icons.medical_services,
-                size: 16, color: AppColors.purple),
-            const SizedBox(width: 6),
-            Text(text,
-                style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.purple)),
-          ],
-        ),
+  Widget _sectionTitle(String text) => Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Text(text,
+            style: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: AppColors.patientText)),
       );
 
   Widget _appointmentCard(AppState state, AppointmentSlot s) {
@@ -144,6 +173,9 @@ class PatientAppointmentsTab extends ConsumerWidget {
           ),
           const Text('Your caregiver has arranged this for you.',
               style: TextStyle(fontSize: 13, color: Colors.grey)),
+          const SizedBox(height: 4),
+          const Text('Location: Please check with your caregiver.',
+              style: TextStyle(fontSize: 13, color: AppColors.patientSubtext)),
           const SizedBox(height: 12),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),

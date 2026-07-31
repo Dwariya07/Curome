@@ -24,7 +24,7 @@ class PatientPageHeader extends StatelessWidget {
       bottom: false,
       child: Container(
         width: double.infinity,
-        padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
         decoration: const BoxDecoration(
           color: AppColors.patientBg,
           border: Border(bottom: BorderSide(color: AppColors.patientBorder)),
@@ -44,12 +44,15 @@ class PatientPageHeader extends StatelessWidget {
                           fontWeight: FontWeight.w600)),
                 ),
                 Expanded(
-                  child: Text(title,
+                  child: Semantics(
+                    header: true,
+                    child: Text(title,
                       textAlign: TextAlign.center,
                       style: const TextStyle(
-                          fontSize: 20,
+                          fontSize: 22,
                           fontWeight: FontWeight.bold,
                           color: AppColors.patientText)),
+                  ),
                 ),
                 TextButton.icon(
                   onPressed: onHome,
@@ -110,22 +113,22 @@ class PatientBottomNav extends StatelessWidget {
               child: InkWell(
               onTap: () => onSelect(t.$1),
               child: Container(
-                color: selected ? const Color(0xFFFFF8F0) : Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 10),
+                color: selected ? const Color(0xFFF3E8FF) : Colors.white,
+                constraints: const BoxConstraints(minHeight: 64),
+                padding: const EdgeInsets.symmetric(vertical: 8),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Container(
                       height: 3,
                       width: 28,
-                      color: selected
-                          ? const Color(0xFFD97706)
-                          : Colors.transparent,
+                      color:
+                          selected ? AppColors.purple : Colors.transparent,
                     ),
                     const SizedBox(height: 4),
                     Icon(t.$3,
                         color: selected
-                            ? const Color(0xFFD97706)
+                            ? AppColors.purple
                             : AppColors.patientSubtext),
                     const SizedBox(height: 2),
                     Text(t.$2,
@@ -134,7 +137,7 @@ class PatientBottomNav extends StatelessWidget {
                             fontWeight:
                                 selected ? FontWeight.bold : FontWeight.w500,
                             color: selected
-                                ? AppColors.patientText
+                                ? AppColors.purple
                                 : AppColors.patientSubtext)),
                   ],
                 ),

@@ -41,8 +41,24 @@ class _PatientMessagesTabState extends ConsumerState<PatientMessagesTab> {
             onHome: widget.onHome,
           ),
           Expanded(
-            child: ListView(
+            child: assignedDoctors.isEmpty && caregivers.isEmpty
+                ? const EmptyState(
+                    icon: Icons.forum_outlined,
+                    text: 'No messages yet. Your care team will appear here.',
+                  )
+                : ListView(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 160),
               children: [
+                const Text('Your care team',
+                    style: TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.patientText)),
+                const SizedBox(height: 4),
+                const Text('Choose someone to send a message.',
+                    style: TextStyle(
+                        fontSize: 16, color: AppColors.patientSubtext)),
+                const SizedBox(height: 16),
                 for (final doctor in assignedDoctors)
                   _messageTile(
                     icon: Icons.medical_services,
@@ -158,19 +174,62 @@ class _PatientMessagesTabState extends ConsumerState<PatientMessagesTab> {
     required String subtitle,
     required VoidCallback onTap,
   }) {
-    return ListTile(
-      leading: CircleAvatar(
-        backgroundColor: color,
-        child: icon != null
-            ? Icon(icon, color: Colors.white)
-            : Text(
-                initials ?? '?',
-                style: const TextStyle(color: Colors.white, fontSize: 12),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Semantics(
+        button: true,
+        label: 'Message $title',
+        child: Material(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(AppSizes.radiusMd),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(AppSizes.radiusMd),
+            onTap: onTap,
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 80),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              decoration: BoxDecoration(
+                border: Border.all(color: AppColors.patientBorder),
+                borderRadius: BorderRadius.circular(AppSizes.radiusMd),
               ),
+              child: Row(
+                children: [
+                  CircleAvatar(
+                    radius: 25,
+                    backgroundColor: color,
+                    child: icon != null
+                        ? Icon(icon, color: Colors.white, size: 26)
+                        : Text(initials ?? '?',
+                            style: const TextStyle(
+                                color: Colors.white, fontSize: 16)),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(title,
+                            style: const TextStyle(
+                                fontSize: 17, fontWeight: FontWeight.bold)),
+                        const SizedBox(height: 3),
+                        Text(subtitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                                fontSize: 14,
+                                color: AppColors.patientSubtext)),
+                      ],
+                    ),
+                  ),
+                  const Icon(Icons.chevron_right,
+                      color: AppColors.patientSubtext),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
-      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
-      subtitle: Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis),
-      onTap: onTap,
     );
   }
 

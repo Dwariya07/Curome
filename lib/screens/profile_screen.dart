@@ -37,7 +37,7 @@ class ProfileScreen extends ConsumerWidget {
         backgroundColor: accent,
       ),
       body: ListView(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.fromLTRB(20, 24, 20, 36),
         children: [
           Container(
             padding: const EdgeInsets.all(20),
@@ -71,6 +71,9 @@ class ProfileScreen extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 16),
+          const Text('About you',
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 8),
           Card(
             child: Padding(
               padding: const EdgeInsets.all(16),
@@ -94,15 +97,20 @@ class ProfileScreen extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 20),
-          OutlinedButton.icon(
+          const Text('Account',
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 8),
+          FilledButton.icon(
             onPressed: () {
               state.logout();
               Navigator.pushNamedAndRemoveUntil(context, '/login', (_) => false);
             },
             icon: const Icon(Icons.logout),
             label: const Text('Log out'),
-            style: OutlinedButton.styleFrom(
-                foregroundColor: accent, minimumSize: const Size.fromHeight(50)),
+            style: FilledButton.styleFrom(
+                backgroundColor: accent,
+                foregroundColor: Colors.white,
+                minimumSize: const Size.fromHeight(56)),
           ),
           const SizedBox(height: 10),
           OutlinedButton.icon(
@@ -112,7 +120,7 @@ class ProfileScreen extends ConsumerWidget {
             style: OutlinedButton.styleFrom(
                 foregroundColor: AppColors.danger,
                 side: const BorderSide(color: AppColors.danger),
-                minimumSize: const Size.fromHeight(50)),
+                minimumSize: const Size.fromHeight(56)),
           ),
         ],
       ),

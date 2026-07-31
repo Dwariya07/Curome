@@ -98,7 +98,7 @@ String getGreeting() {
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('$label marked as taken. Caregiver notified.'),
+        content: Text('$label marked as taken. Well done!'),
         duration: const Duration(seconds: 3),
       ),
     );

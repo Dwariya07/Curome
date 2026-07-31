@@ -17,7 +17,7 @@ class PatientMedicinesTab extends ConsumerWidget {
     state.takeMedicationReminder(id);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('$label marked as taken. Caregiver notified.'),
+        content: Text('$label marked as taken. Well done!'),
         duration: const Duration(seconds: 3),
       ),
     );
@@ -28,6 +28,21 @@ class PatientMedicinesTab extends ConsumerWidget {
     final state = ref.watch(appStateProvider);
     final reminders = state.medicationReminders;
     final allDone = reminders.isNotEmpty && reminders.every((r) => r.confirmed);
+    final dueNow = <Reminder>[];
+    final laterToday = <Reminder>[];
+    final upcoming = <Reminder>[];
+    final now = DateTime.now();
+    final today = DateUtils.dateOnly(now);
+    for (final reminder in reminders) {
+      final dueAt = reminder.dueAt;
+      if (dueAt != null && DateUtils.isSameDay(dueAt, today)) {
+        (dueAt.isAfter(now) ? laterToday : dueNow).add(reminder);
+      } else if (dueAt == null && reminder.date.isEmpty) {
+        laterToday.add(reminder);
+      } else {
+        upcoming.add(reminder);
+      }
+    }
     return Column(
       children: [
         PatientPageHeader(
@@ -39,22 +54,43 @@ class PatientMedicinesTab extends ConsumerWidget {
         Expanded(
           child: reminders.isEmpty
               ? Center(
-                  child: Text('No medications scheduled.',
-                      style:
-                          TextStyle(color: Colors.grey.shade400, fontSize: 16)),
+                  child: Padding(
+                    padding: const EdgeInsets.all(32),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.medication_outlined,
+                            size: 64, color: AppColors.purple),
+                        const SizedBox(height: 16),
+                        const Text("You don't need to take any medicine right now.",
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                                color: AppColors.patientText,
+                                fontSize: 18,
+                                fontWeight: FontWeight.w600)),
+                      ],
+                    ),
+                  ),
                 )
               : ListView(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 160),
                   children: [
-                    Text('Your medicines for today, ${state.patientFirstName}:',
+                    Text('Your medicines',
                         style: const TextStyle(
-                            fontSize: 16, color: Color(0xFF555555))),
-                    const SizedBox(height: 14),
-                    for (var i = 0; i < reminders.length; i++) ...[
-                      _medicineStepCard(
-                          context, state, reminders[i], i, reminders.length),
-                      const SizedBox(height: 12),
-                    ],
+                            fontSize: 24,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.patientText)),
+                    const SizedBox(height: 4),
+                    Text('Take one step at a time, ${state.patientFirstName}.',
+                        style: const TextStyle(
+                            fontSize: 16, color: AppColors.patientSubtext)),
+                    const SizedBox(height: 20),
+                    if (dueNow.isNotEmpty)
+                      _medicineSection(context, state, 'Due now', dueNow),
+                    if (laterToday.isNotEmpty)
+                      _medicineSection(context, state, 'Later today', laterToday),
+                    if (upcoming.isNotEmpty)
+                      _medicineSection(context, state, 'Upcoming', upcoming),
                     if (allDone)
                       Container(
                         padding: const EdgeInsets.all(24),
@@ -89,6 +125,32 @@ class PatientMedicinesTab extends ConsumerWidget {
     );
   }
 
+  Widget _medicineSection(
+    BuildContext context,
+    AppState state,
+    String title,
+    List<Reminder> reminders,
+  ) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title,
+              style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.patientText)),
+          const SizedBox(height: 10),
+          for (var i = 0; i < reminders.length; i++) ...[
+            _medicineStepCard(context, state, reminders[i], i, reminders.length),
+            if (i < reminders.length - 1) const SizedBox(height: 12),
+          ],
+        ],
+      ),
+    );
+  }
+
   Widget _medicineStepCard(BuildContext context, AppState state, Reminder r,
       int index, int total) {
     return Container(
@@ -96,8 +158,7 @@ class PatientMedicinesTab extends ConsumerWidget {
       decoration: BoxDecoration(
         color: r.confirmed ? const Color(0xFFF0FDF4) : const Color(0xFFFFFBEB),
         border: Border.all(
-            color:
-                r.confirmed ? Colors.green.shade600 : const Color(0xFFD97706),
+              color: r.confirmed ? Colors.green.shade600 : AppColors.purple,
             width: 2),
         borderRadius: BorderRadius.circular(AppSizes.radiusMd),
       ),
@@ -120,13 +181,13 @@ class PatientMedicinesTab extends ConsumerWidget {
                 decoration: BoxDecoration(
                   color: r.confirmed
                       ? const Color(0xFFDCFCE7)
-                      : const Color(0xFFFEF3C7),
+                      : const Color(0xFFEDE9FE),
                   borderRadius: BorderRadius.circular(16),
                 ),
                 child: Icon(Icons.medication,
                     color: r.confirmed
                         ? Colors.green.shade600
-                        : const Color(0xFFD97706),
+                        : AppColors.purple,
                     size: 30),
               ),
               const SizedBox(width: 14),
@@ -176,7 +237,7 @@ class PatientMedicinesTab extends ConsumerWidget {
               child: ElevatedButton.icon(
                 onPressed: () => _confirmReminder(context, r.id, r.label, state),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFFD97706),
+                  backgroundColor: AppColors.purple,
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(AppSizes.radiusMd)),
                 ),

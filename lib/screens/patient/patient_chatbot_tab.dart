@@ -97,15 +97,13 @@ class _PatientChatbotTabState extends State<PatientChatbotTab> {
                         padding: const EdgeInsets.symmetric(
                             horizontal: 18, vertical: 14),
                         decoration: BoxDecoration(
-                          border: Border.all(
-                              color: const Color(0xFFD97706), width: 2),
+                          border: Border.all(color: AppColors.purple, width: 2),
                           borderRadius:
                               BorderRadius.circular(AppSizes.radiusMd),
                         ),
                         child: Row(
                           children: [
-                            Icon(_chatIcon(opt.label),
-                                color: const Color(0xFFD97706)),
+                            Icon(_chatIcon(opt.label), color: AppColors.purple),
                             const SizedBox(width: 12),
                             Expanded(
                               child: Text(opt.label,
@@ -125,17 +123,18 @@ class _PatientChatbotTabState extends State<PatientChatbotTab> {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                 decoration: BoxDecoration(
-                  color: Colors.yellow.shade100,
+                  color: const Color(0xFFF3E8FF),
                   borderRadius: BorderRadius.circular(AppSizes.radiusSm),
                 ),
                 child: const Row(
                   children: [
-                    Icon(Icons.settings, size: 18, color: Color(0xFF92400E)),
+                    Icon(Icons.info_outline,
+                        size: 18, color: AppColors.purple),
                     SizedBox(width: 10),
                     Expanded(
-                      child: Text('This helper works without internet',
+                      child: Text('You can use this helper without internet.',
                           style: TextStyle(
-                              fontSize: 13, color: Color(0xFF92400E))),
+                              fontSize: 14, color: AppColors.purple)),
                     ),
                   ],
                 ),
