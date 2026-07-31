@@ -8,7 +8,6 @@ class ApiService {
       baseUrl: baseUrl,
       connectTimeout: const Duration(seconds: 10),
       receiveTimeout: const Duration(seconds: 10),
-      // Default header for most requests
       headers: {'Content-Type': 'application/json'},
     ));
     _dio.interceptors.add(InterceptorsWrapper(
@@ -28,8 +27,6 @@ class ApiService {
 
   static const String baseUrl = 'http://10.0.2.2:8000';
 
-  // ── Auth ──
-  // Correctly uses form-url-encoded and handles token storage
   Future<Response> login(String email, String password) async {
     final response = await _dio.post(
       '/auth/login',
@@ -55,11 +52,18 @@ class ApiService {
   Future<Response> register(StoredAccount account) =>
       _dio.post('/auth/register', data: account.toJson());
 
-  // ── Patients ──
   Future<Response> getPatients() => _dio.get('/patients');
   Future<Response> getPatient(String id) => _dio.get('/patients/$id');
+  Future<Response> getDoctors() => _dio.get('/doctors');
+  Future<Response> updateDoctorAvailability(
+    String doctorId,
+    bool available,
+  ) =>
+      _dio.patch(
+        '/doctors/$doctorId/availability',
+        data: {'available': available},
+      );
 
-  // ── Mood ──
   Future<Response> postMoodEntry(String patientId, int mood) => _dio.post(
         '/patients/$patientId/mood',
         data: {'mood': mood},
@@ -67,7 +71,6 @@ class ApiService {
   Future<Response> getMoodHistory(String patientId) =>
       _dio.get('/patients/$patientId/mood');
 
-  // ── Appointments / slots ──
   Future<Response> getSlots(String doctorId) =>
       _dio.get('/doctors/$doctorId/slots');
   Future<Response> createSlot(Map<String, dynamic> payload) =>
@@ -75,7 +78,6 @@ class ApiService {
   Future<Response> updateSlot(String slotId, Map<String, dynamic> payload) =>
       _dio.patch('/slots/$slotId', data: payload);
 
-  // ── Messages ──
   Future<Response> getThread(String threadId) =>
       _dio.get('/messages/$threadId');
   Future<Response> sendMessage(String threadId, String text) => _dio.post(
@@ -83,15 +85,63 @@ class ApiService {
         data: {'text': text},
       );
 
-  // ── Suggestions ──
+  Future<Response> getReminders(String patientId) =>
+      _dio.get('/patients/$patientId/reminders');
+  Future<Response> createReminder(Map<String, dynamic> payload) =>
+      _dio.post('/reminders', data: payload);
+  Future<Response> updateReminder(
+    String reminderId,
+    Map<String, dynamic> payload,
+  ) =>
+      _dio.patch('/reminders/$reminderId', data: payload);
+
+  Future<Response> getVisitNotes(String patientId) =>
+      _dio.get('/patients/$patientId/visit-notes');
+  Future<Response> createVisitNote(Map<String, dynamic> payload) =>
+      _dio.post('/visit-notes', data: payload);
+
+  Future<Response> getSuggestions({
+    String? patientId,
+    String? doctorEmail,
+  }) =>
+      _dio.get('/suggestions', queryParameters: {
+        if (patientId != null) 'patientId': patientId,
+        if (doctorEmail != null) 'doctorEmail': doctorEmail,
+      });
   Future<Response> postSuggestion(Map<String, dynamic> payload) =>
       _dio.post('/suggestions', data: payload);
 
-  // ── SOS ──
+  Future<Response> getNotifications({
+    String? role,
+    String? targetAccountEmail,
+  }) =>
+      _dio.get('/notifications', queryParameters: {
+        if (role != null) 'role': role,
+        if (targetAccountEmail != null)
+          'targetAccountEmail': targetAccountEmail,
+      });
+  Future<Response> createNotification(Map<String, dynamic> payload) =>
+      _dio.post('/notifications', data: payload);
+  Future<Response> markNotificationRead(String notificationId) =>
+      _dio.patch('/notifications/$notificationId/read');
+
   Future<Response> assignDoctor(String patientId, String doctorId) =>
       _dio.post('/assignments', data: {
         'patient_id': patientId,
         'doctor_id': doctorId,
+      });
+  Future<Response> getAssignments({
+    String? patientId,
+    String? doctorId,
+  }) =>
+      _dio.get('/assignments', queryParameters: {
+        if (patientId != null) 'patientId': patientId,
+        if (doctorId != null) 'doctorId': doctorId,
+      });
+  Future<Response> removeAssignment(String patientId, String doctorId) =>
+      _dio.delete('/assignments', queryParameters: {
+        'patientId': patientId,
+        'doctorId': doctorId,
       });
 
   Future<Response> triggerSos(String patientId) =>

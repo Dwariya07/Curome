@@ -36,7 +36,8 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
   Color get _accent => _role == Role.doctor
       ? AppColors.indigo
       : _role == Role.caregiver
-          
+          ? AppColors.teal
+          : _role == Role.clinicAdmin
               ? AppColors.teal
               : AppColors.purple;
 
@@ -83,7 +84,8 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
         return '/caregiver';
       case Role.patient:
         return '/patient';
-      
+      case Role.clinicAdmin:
+        return '/clinic';
     }
   }
 
@@ -95,7 +97,8 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
         return 'Caregiver';
       case Role.patient:
         return 'Patient';
-      
+      case Role.clinicAdmin:
+        return 'Clinic Admin';
     }
   }
 

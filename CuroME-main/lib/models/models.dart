@@ -4,7 +4,7 @@ const _uuid = Uuid();
 String newId() => _uuid.v4().substring(0, 8);
 
 // lib/models/models.dart
-enum Role { doctor, caregiver, patient } // Removed  if you aren't using it
+enum Role { doctor, caregiver, patient, clinicAdmin }
 
 Role roleFromString(String s) =>
     Role.values.firstWhere((r) => r.name == s, orElse: () => Role.patient);
@@ -19,6 +19,11 @@ enum SlotStatus {
   completed,
 }
 
+SlotStatus slotStatusFromString(String s) => SlotStatus.values.firstWhere(
+      (status) => status.name == s,
+      orElse: () => SlotStatus.available,
+    );
+
 const Map<SlotStatus, String> slotStatusLabel = {
   SlotStatus.available: 'Available',
   SlotStatus.pendingCaregiver: 'Pending Caregiver',
@@ -31,7 +36,20 @@ const Map<SlotStatus, String> slotStatusLabel = {
 
 enum Priority { low, medium, high }
 
+Priority priorityFromString(String s) => Priority.values.firstWhere(
+      (priority) => priority.name == s,
+      orElse: () => Priority.medium,
+    );
+
 enum FollowUpSchedule { weekly, fortnightly, monthly, custom }
+
+FollowUpSchedule? followUpScheduleFromString(String? s) {
+  if (s == null || s.isEmpty || s == 'one-time') return null;
+  for (final schedule in FollowUpSchedule.values) {
+    if (schedule.name == s) return schedule;
+  }
+  return null;
+}
 
 class AuditLogEntry {
   final String action;
@@ -47,6 +65,22 @@ class AuditLogEntry {
     required this.at,
     this.note,
   });
+
+  factory AuditLogEntry.fromJson(Map<String, dynamic> json) => AuditLogEntry(
+        action: (json['action'] ?? '').toString(),
+        by: (json['by'] ?? '').toString(),
+        role: (json['role'] ?? '').toString(),
+        at: (json['at'] ?? '').toString(),
+        note: json['note']?.toString(),
+      );
+
+  Map<String, dynamic> toJson() => {
+        'action': action,
+        'by': by,
+        'role': role,
+        'at': at,
+        'note': note,
+      };
 }
 
 class AppointmentSlot {
@@ -98,6 +132,61 @@ class AppointmentSlot {
       note: note,
     ));
   }
+
+  factory AppointmentSlot.fromJson(Map<String, dynamic> json) {
+    final rawLog = json['log'];
+    return AppointmentSlot(
+      id: (json['id'] ?? newId()).toString(),
+      doctorId: (json['doctorId'] ?? json['doctor_id'] ?? '').toString(),
+      date: (json['date'] ?? '').toString(),
+      time: (json['time'] ?? '').toString(),
+      duration: int.tryParse((json['duration'] ?? 30).toString()) ?? 30,
+      status: slotStatusFromString((json['status'] ?? 'available').toString()),
+      patientId: json['patientId']?.toString() ?? json['patient_id']?.toString(),
+      caregiverId:
+          json['caregiverId']?.toString() ?? json['caregiver_id']?.toString(),
+      caregiverEmail: json['caregiverEmail']?.toString() ??
+          json['caregiver_email']?.toString(),
+      title: json['title']?.toString(),
+      followUpSchedule: followUpScheduleFromString(
+        json['followUpSchedule']?.toString() ??
+            json['follow_up_schedule']?.toString(),
+      ),
+      cancelReason:
+          json['cancelReason']?.toString() ?? json['cancel_reason']?.toString(),
+      approvalNote: json['approvalNote']?.toString() ??
+          json['approval_note']?.toString(),
+      published: json['published'] == true,
+      seriesId: json['seriesId']?.toString() ?? json['series_id']?.toString(),
+      escalated: json['escalated'] == true,
+      log: rawLog is List
+          ? rawLog
+              .whereType<Map>()
+              .map((row) => AuditLogEntry.fromJson(
+                  Map<String, dynamic>.from(row)))
+              .toList()
+          : [],
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'doctorId': doctorId,
+        'date': date,
+        'time': time,
+        'duration': duration,
+        'status': status.name,
+        'patientId': patientId,
+        'caregiverId': caregiverId,
+        'caregiverEmail': caregiverEmail,
+        'title': title,
+        'followUpSchedule': followUpSchedule?.name,
+        'cancelReason': cancelReason,
+        'approvalNote': approvalNote,
+        'published': published,
+        'seriesId': seriesId,
+        'escalated': escalated,
+        'log': log.map((entry) => entry.toJson()).toList(),
+      };
 }
 
 class AppNotification {
@@ -116,6 +205,25 @@ class AppNotification {
     required this.role,
     this.targetAccountEmail,
   });
+
+  factory AppNotification.fromJson(Map<String, dynamic> json) =>
+      AppNotification(
+        id: (json['id'] ?? newId()).toString(),
+        text: (json['text'] ?? '').toString(),
+        time: (json['time'] ?? '').toString(),
+        read: json['read'] == true,
+        role: roleFromString((json['role'] ?? 'patient').toString()),
+        targetAccountEmail: json['targetAccountEmail']?.toString() ??
+            json['target_account_email']?.toString(),
+      );
+
+  Map<String, dynamic> toJson() => {
+        'text': text,
+        'time': time,
+        'read': read,
+        'role': role.name,
+        'targetAccountEmail': targetAccountEmail,
+      };
 }
 
 class Session {
@@ -137,6 +245,7 @@ class StoredAccount {
   final String? licenseNumber;
   final String? linkedPatientId;
   final String? patientId;
+  final bool doctorAvailable;
 
   StoredAccount({
     required this.email,
@@ -150,6 +259,7 @@ class StoredAccount {
     this.licenseNumber,
     this.linkedPatientId,
     this.patientId,
+    this.doctorAvailable = true,
   });
 
   /// Used when registering a user.
@@ -166,6 +276,7 @@ class StoredAccount {
       'licenseNumber': licenseNumber,
       'linkedPatientId': linkedPatientId,
       'patientId': patientId,
+      'doctorAvailable': doctorAvailable,
     };
   }
 
@@ -192,6 +303,8 @@ class StoredAccount {
 
       patientId:
           json['patientId'] ?? json['patient_id'],
+      doctorAvailable:
+          json['doctorAvailable'] ?? json['doctor_available'] ?? true,
     );
   }
 }
@@ -208,6 +321,23 @@ class PatientDoctorAssignment {
     required this.doctorEmail,
     required this.assignedAt,
   });
+
+  factory PatientDoctorAssignment.fromJson(Map<String, dynamic> json) =>
+      PatientDoctorAssignment(
+        id: (json['id'] ?? newId()).toString(),
+        patientId: (json['patientId'] ?? json['patient_id'] ?? '').toString(),
+        doctorEmail:
+            (json['doctorEmail'] ?? json['doctor_email'] ?? '').toString(),
+        assignedAt:
+            (json['assignedAt'] ?? json['assigned_at'] ?? '').toString(),
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'patientId': patientId,
+        'doctorEmail': doctorEmail,
+        'assignedAt': assignedAt,
+      };
 }
 
 class PatientProfile {
@@ -224,6 +354,20 @@ class PatientProfile {
     required this.initials,
     required this.avatarColor,
   });
+
+  factory PatientProfile.fromJson(Map<String, dynamic> json) => PatientProfile(
+        id: (json['id'] ?? json['patientId'] ?? json['patient_id'] ?? '')
+            .toString(),
+        name: (json['name'] ?? '').toString(),
+        shortName: (json['shortName'] ?? json['short_name'] ?? json['name'] ?? '')
+            .toString(),
+        initials: (json['initials'] ?? 'P').toString(),
+        avatarColor: int.tryParse(
+              (json['avatarColor'] ?? json['avatar_color'] ?? 0xFF7C3AED)
+                  .toString(),
+            ) ??
+            0xFF7C3AED,
+      );
 }
 
 class CaregiverContact {
@@ -250,6 +394,19 @@ class MoodEntry {
   final String label;
 
   MoodEntry({required this.date, required this.mood, required this.label});
+
+  factory MoodEntry.fromJson(Map<String, dynamic> json) => MoodEntry(
+        date: (json['date'] ?? '').toString(),
+        mood: int.tryParse((json['mood'] ?? 3).toString()) ?? 3,
+        label: (json['label'] ?? '').toString(),
+      );
+
+  Map<String, dynamic> toJson({String? patientId}) => {
+        if (patientId != null) 'patientId': patientId,
+        'date': date,
+        'mood': mood,
+        'label': label,
+      };
 }
 
 class AppAppointment {
@@ -286,6 +443,22 @@ class ChatMessage {
     required this.role,
     this.isRead = true,
   });
+
+  factory ChatMessage.fromJson(Map<String, dynamic> json) => ChatMessage(
+        id: (json['id'] ?? newId()).toString(),
+        from: (json['from'] ?? json['senderName'] ?? '').toString(),
+        text: (json['text'] ?? '').toString(),
+        time: (json['time'] ?? '').toString(),
+        role: roleFromString((json['role'] ?? 'patient').toString()),
+        isRead: json['isRead'] ?? json['is_read'] ?? true,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'text': text,
+        'from': from,
+        'role': role.name,
+        'isRead': isRead,
+      };
 }
 
 class VisitNote {
@@ -304,6 +477,24 @@ class VisitNote {
     required this.from,
     required this.doctorEmail,
   });
+
+  factory VisitNote.fromJson(Map<String, dynamic> json) => VisitNote(
+        id: (json['id'] ?? newId()).toString(),
+        patientId: (json['patientId'] ?? json['patient_id'] ?? '').toString(),
+        doctorEmail:
+            (json['doctorEmail'] ?? json['doctor_email'] ?? '').toString(),
+        note: (json['note'] ?? '').toString(),
+        timestamp: (json['timestamp'] ?? '').toString(),
+        from: (json['from'] ?? json['from_name'] ?? '').toString(),
+      );
+
+  Map<String, dynamic> toJson() => {
+        'patientId': patientId,
+        'doctorEmail': doctorEmail,
+        'note': note,
+        'timestamp': timestamp,
+        'from': from,
+      };
 }
 
 class Reminder {
@@ -326,6 +517,28 @@ class Reminder {
     this.confirmed = false,
     this.patientId,
   });
+
+  factory Reminder.fromJson(Map<String, dynamic> json) => Reminder(
+        id: (json['id'] ?? newId()).toString(),
+        patientId: json['patientId']?.toString() ?? json['patient_id']?.toString(),
+        type: (json['type'] ?? 'medication').toString(),
+        label: (json['label'] ?? '').toString(),
+        date: (json['date'] ?? '').toString(),
+        time: (json['time'] ?? '').toString(),
+        dueAt: DateTime.tryParse(
+            (json['dueAt'] ?? json['due_at'] ?? '').toString()),
+        confirmed: json['confirmed'] == true,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'patientId': patientId,
+        'type': type,
+        'label': label,
+        'date': date,
+        'time': time,
+        'dueAt': dueAt?.toIso8601String(),
+        'confirmed': confirmed,
+      };
 }
 
 class PatientSuggestion {
@@ -348,6 +561,29 @@ class PatientSuggestion {
     required this.priority,
     required this.from,
   });
+
+  factory PatientSuggestion.fromJson(Map<String, dynamic> json) =>
+      PatientSuggestion(
+        id: (json['id'] ?? newId()).toString(),
+        patientId: (json['patientId'] ?? json['patient_id'] ?? '').toString(),
+        doctorEmail:
+            json['doctorEmail']?.toString() ?? json['doctor_email']?.toString(),
+        type: (json['type'] ?? 'activity').toString(),
+        text: (json['text'] ?? '').toString(),
+        rationale: (json['rationale'] ?? '').toString(),
+        priority: priorityFromString((json['priority'] ?? 'medium').toString()),
+        from: (json['from'] ?? json['from_name'] ?? '').toString(),
+      );
+
+  Map<String, dynamic> toJson() => {
+        'patientId': patientId,
+        'doctorEmail': doctorEmail,
+        'type': type,
+        'text': text,
+        'rationale': rationale,
+        'priority': priority.name,
+        'from': from,
+      };
 }
 
 class ChatNodeOption {

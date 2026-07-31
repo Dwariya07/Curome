@@ -152,7 +152,6 @@ class _PatientHomeScreenState extends ConsumerState<PatientHomeScreen> {
     }
   }
 
-  // ── Overlays ──
   Widget _buildMoodModal(AppState state) {
     return Container(
       color: Colors.purple.shade900.withValues(alpha: 0.88),

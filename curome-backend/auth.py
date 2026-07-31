@@ -9,17 +9,7 @@ import auth_utils
 import models
 from database import get_db
 
-
-# ------------------------------------------------------------------
-# OAuth2 Configuration
-# ------------------------------------------------------------------
-
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
-
-
-# ------------------------------------------------------------------
-# Password Hashing
-# ------------------------------------------------------------------
 
 def hash_password(password: str) -> str:
     """
@@ -37,10 +27,6 @@ def hash_password(password: str) -> str:
     return hashed.decode("utf-8")
 
 
-# ------------------------------------------------------------------
-# Password Verification
-# ------------------------------------------------------------------
-
 def verify_password(
     plain_password: str,
     hashed_password: str,
@@ -57,10 +43,6 @@ def verify_password(
         hashed_bytes,
     )
 
-
-# ------------------------------------------------------------------
-# Current Logged-in User
-# ------------------------------------------------------------------
 
 def get_current_user(
     token: str = Depends(oauth2_scheme),

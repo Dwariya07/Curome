@@ -62,7 +62,6 @@ class DatabaseHelper {
     );
   }
 
-  // ── Mood entries ──
   Future<void> insertMoodEntry(Map<String, dynamic> row) async {
     final db = await database;
     await db.insert('mood_entries', row,
@@ -75,7 +74,6 @@ class DatabaseHelper {
         where: 'patient_id = ?', whereArgs: [patientId]);
   }
 
-  // ── Reminders ──
   Future<void> insertReminder(Map<String, dynamic> row) async {
     final db = await database;
     await db.insert('reminders', row,
@@ -93,7 +91,6 @@ class DatabaseHelper {
     return db.query('reminders');
   }
 
-  // ── Appointments ──
   Future<void> insertAppointment(Map<String, dynamic> row) async {
     final db = await database;
     await db.insert('appointments', row,
@@ -105,7 +102,6 @@ class DatabaseHelper {
     return db.query('appointments');
   }
 
-  // ── Visit notes ──
   Future<void> insertVisitNote(Map<String, dynamic> row) async {
     final db = await database;
     await db.insert('visit_notes', row,

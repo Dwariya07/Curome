@@ -57,7 +57,8 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
   Color get _accent => _role == Role.doctor
       ? AppColors.indigo
       : _role == Role.caregiver
-          
+          ? AppColors.teal
+          : _role == Role.clinicAdmin
               ? AppColors.teal
               : AppColors.purple;
 
@@ -142,8 +143,10 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
       Navigator.pushReplacementNamed(context, '/signup_success');
     } else if (_role == Role.doctor) {
       Navigator.pushReplacementNamed(context, '/doctor');
-    }  else {
+    } else if (_role == Role.caregiver) {
       Navigator.pushReplacementNamed(context, '/caregiver');
+    } else {
+      Navigator.pushReplacementNamed(context, '/clinic');
     }
   }
 
@@ -155,6 +158,8 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
         return 'Caregiver';
       case Role.patient:
         return 'Patient';
+      case Role.clinicAdmin:
+        return 'Clinic Admin';
     }
   }
 

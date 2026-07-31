@@ -2,9 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:curome/constants/constants.dart';
 import 'package:curome/models/models.dart';
 
-// ─────────────────────────────────────────────
-// EmptyState
-// ─────────────────────────────────────────────
 class EmptyState extends StatelessWidget {
   final IconData icon;
   final String text;
@@ -27,9 +24,6 @@ class EmptyState extends StatelessWidget {
   }
 }
 
-// ─────────────────────────────────────────────
-// PageHeader — sticky top bar with optional back + action
-// ─────────────────────────────────────────────
 class PageHeader extends StatelessWidget implements PreferredSizeWidget {
   final String title;
   final VoidCallback? onBack;
@@ -65,9 +59,6 @@ class PageHeader extends StatelessWidget implements PreferredSizeWidget {
   }
 }
 
-// ─────────────────────────────────────────────
-// RoleCard — used on the login screen
-// ─────────────────────────────────────────────
 class RoleCard extends StatelessWidget {
   final Role role;
   final String label;
@@ -120,9 +111,6 @@ class RoleCard extends StatelessWidget {
   }
 }
 
-// ─────────────────────────────────────────────
-// PatientAvatar — coloured circle with initials
-// ─────────────────────────────────────────────
 class PatientAvatar extends StatelessWidget {
   final PatientProfile patient;
   final double size;
@@ -151,9 +139,6 @@ class PatientAvatar extends StatelessWidget {
   }
 }
 
-// ─────────────────────────────────────────────
-// PatientSelector — horizontal scrollable pill row
-// ─────────────────────────────────────────────
 class PatientSelector extends StatelessWidget {
   final List<PatientProfile> patients;
   final String selectedId;
@@ -254,9 +239,6 @@ class PatientSelector extends StatelessWidget {
   }
 }
 
-// ─────────────────────────────────────────────
-// MoodIcon — maps 1-5 mood level to an Icon widget
-// ─────────────────────────────────────────────
 class MoodIcon extends StatelessWidget {
   final int mood;
   final double size;
@@ -268,9 +250,6 @@ class MoodIcon extends StatelessWidget {
   }
 }
 
-// ─────────────────────────────────────────────
-// StatusBadge — coloured pill for slot status
-// ─────────────────────────────────────────────
 class StatusBadge extends StatelessWidget {
   final SlotStatus status;
   const StatusBadge({super.key, required this.status});
@@ -330,9 +309,6 @@ class StatusBadge extends StatelessWidget {
   }
 }
 
-// ─────────────────────────────────────────────
-// NotificationBell — badge-wearing bell icon for app bars
-// ─────────────────────────────────────────────
 class NotificationBell extends StatelessWidget {
   final int unreadCount;
   final VoidCallback onTap;
@@ -374,9 +350,6 @@ class NotificationBell extends StatelessWidget {
   }
 }
 
-// ─────────────────────────────────────────────
-// NotificationsPanel — slide-in sheet
-// ─────────────────────────────────────────────
 class NotificationsPanel extends StatelessWidget {
   final List<AppNotification> notifications;
   final VoidCallback onClose;
@@ -457,9 +430,6 @@ class NotificationsPanel extends StatelessWidget {
   }
 }
 
-// ─────────────────────────────────────────────
-// PriorityBadge
-// ─────────────────────────────────────────────
 class PriorityBadge extends StatelessWidget {
   final Priority priority;
   const PriorityBadge({super.key, required this.priority});
@@ -491,9 +461,6 @@ class PriorityBadge extends StatelessWidget {
   }
 }
 
-// ─────────────────────────────────────────────
-// MessageInput — shared send bar for all chat threads
-// ─────────────────────────────────────────────
 class MessageInput extends StatefulWidget {
   final String placeholder;
   final Color accentColor;
@@ -572,9 +539,6 @@ class _MessageInputState extends State<MessageInput> {
   }
 }
 
-// ─────────────────────────────────────────────
-// ChatBubble — used in all messaging screens
-// ─────────────────────────────────────────────
 class ChatBubble extends StatelessWidget {
   final String text;
   final String time;
@@ -635,9 +599,6 @@ class ChatBubble extends StatelessWidget {
   }
 }
 
-// ─────────────────────────────────────────────
-// AuditLogSheet — bottom sheet showing slot history
-// ─────────────────────────────────────────────
 class AuditLogSheet extends StatelessWidget {
   final List<AuditLogEntry> log;
   const AuditLogSheet({super.key, required this.log});

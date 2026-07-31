@@ -3,21 +3,10 @@ from typing import Optional
 
 from jose import JWTError, jwt
 
-# ------------------------------------------------------------------
-# JWT Configuration
-# ------------------------------------------------------------------
-
-# IMPORTANT:
-# Move this to an environment variable (.env) before production.
 SECRET_KEY = "your-very-secure-secret-key"
 
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 30
-
-
-# ------------------------------------------------------------------
-# Create JWT
-# ------------------------------------------------------------------
 
 def create_access_token(
     data: dict,
@@ -49,10 +38,6 @@ def create_access_token(
     return encoded_jwt
 
 
-# ------------------------------------------------------------------
-# Decode JWT
-# ------------------------------------------------------------------
-
 def decode_access_token(token: str):
     """
     Validates and decodes a JWT.
@@ -67,10 +52,6 @@ def decode_access_token(token: str):
         algorithms=[ALGORITHM],
     )
 
-
-# ------------------------------------------------------------------
-# Extract User Identity
-# ------------------------------------------------------------------
 
 def get_email_from_token(token: str):
     """

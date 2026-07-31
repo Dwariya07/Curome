@@ -9,6 +9,7 @@ import 'package:curome/models/models.dart';
 import 'package:curome/database/database_helper.dart';
 import 'package:curome/constants/constants.dart';
 import 'package:curome/notifications/notification_service.dart';
+import 'package:curome/services/api_service.dart';
 
 String nowTime() => DateFormat('h:mm a').format(DateTime.now());
 String formatNow() => DateFormat('EEEE, d MMMM y').format(DateTime.now());
@@ -165,27 +166,197 @@ class AppState extends ChangeNotifier {
         'licenseNumber': account.licenseNumber,
         'linkedPatientId': account.linkedPatientId,
         'patientId': account.patientId,
+        'doctorAvailable': account.doctorAvailable,
       };
 
   StoredAccount _accountFromJson(Map<String, dynamic> json) {
-  return StoredAccount.fromJson(json);
-}
+    return StoredAccount.fromJson(json);
+  }
 
   Map<String, dynamic> _assignmentToJson(PatientDoctorAssignment assignment) =>
-      {
-        'id': assignment.id,
-        'patientId': assignment.patientId,
-        'doctorEmail': assignment.doctorEmail,
-        'assignedAt': assignment.assignedAt,
-      };
+      assignment.toJson();
 
   PatientDoctorAssignment _assignmentFromJson(Map<String, dynamic> json) =>
-      PatientDoctorAssignment(
-        id: (json['id'] ?? newId()).toString(),
-        patientId: (json['patientId'] ?? '').toString(),
-        doctorEmail: (json['doctorEmail'] ?? '').toString(),
-        assignedAt: (json['assignedAt'] ?? '').toString(),
+      PatientDoctorAssignment.fromJson(json);
+
+  List<Map<String, dynamic>> _rowsFromResponse(dynamic data) {
+    if (data is List) {
+      return data
+          .whereType<Map>()
+          .map((row) => Map<String, dynamic>.from(row))
+          .toList();
+    }
+    return const [];
+  }
+
+  void _replaceAccount(StoredAccount account) {
+    storedAccounts.removeWhere((a) => a.email == account.email);
+    storedAccounts.add(account);
+  }
+
+  void _replaceSlot(AppointmentSlot slot) {
+    final index = slots.indexWhere((s) => s.id == slot.id);
+    if (index == -1) {
+      slots.add(slot);
+    } else {
+      slots[index] = slot;
+    }
+  }
+
+  void _replaceReminder(Reminder reminder) {
+    final index = reminders.indexWhere((r) => r.id == reminder.id);
+    if (index == -1) {
+      reminders.add(reminder);
+    } else {
+      reminders[index] = reminder;
+    }
+  }
+
+  void _replaceSuggestion(PatientSuggestion suggestion) {
+    final index = suggestions.indexWhere((s) => s.id == suggestion.id);
+    if (index == -1) {
+      suggestions.add(suggestion);
+    } else {
+      suggestions[index] = suggestion;
+    }
+  }
+
+  void _replaceVisitNote(VisitNote note) {
+    final index = visitNotes.indexWhere((n) => n.id == note.id);
+    if (index == -1) {
+      visitNotes.add(note);
+    } else {
+      visitNotes[index] = note;
+    }
+  }
+
+  void _replaceNotification(AppNotification notification) {
+    final index = notifications.indexWhere((n) => n.id == notification.id);
+    if (index == -1) {
+      notifications.add(notification);
+    } else {
+      notifications[index] = notification;
+    }
+  }
+
+  Future<void> syncClinicAdminData() async {
+    try {
+      final patientResponse = await ApiService.instance.getPatients();
+      final doctorResponse = await ApiService.instance.getDoctors();
+      final assignmentResponse = await ApiService.instance.getAssignments();
+
+      patients
+        ..clear()
+        ..addAll(_rowsFromResponse(patientResponse.data)
+            .map(PatientProfile.fromJson));
+
+      storedAccounts.removeWhere((account) => account.role == Role.doctor);
+      for (final row in _rowsFromResponse(doctorResponse.data)) {
+        final doctor = StoredAccount.fromJson(row);
+        _replaceAccount(doctor);
+        if (doctor.doctorAvailable) {
+          unavailableDoctorEmails.remove(doctor.email);
+        } else {
+          unavailableDoctorEmails.add(doctor.email);
+        }
+      }
+
+      assignments
+        ..clear()
+        ..addAll(_rowsFromResponse(assignmentResponse.data)
+            .map(PatientDoctorAssignment.fromJson));
+      _syncPatientLinks();
+      await _saveAssignments();
+      await _saveDoctorAvailability();
+      notifyListeners();
+    } catch (_) {
+      // Keep local/offline state when backend sync is unavailable.
+    }
+  }
+
+  Future<void> syncSlotsForCurrentUser() async {
+    final doctorIds = <String>{};
+    if (role == Role.doctor && currentAccountEmail.isNotEmpty) {
+      doctorIds.add(currentAccountEmail);
+    } else {
+      final patientId = _activePatientIdForCurrentUser;
+      if (patientId.isNotEmpty) {
+        doctorIds.addAll(assignedDoctorEmailsForPatient(patientId));
+      }
+    }
+    if (doctorIds.isEmpty) return;
+
+    try {
+      for (final doctorId in doctorIds) {
+        final response = await ApiService.instance.getSlots(doctorId);
+        slots.removeWhere((slot) => slot.doctorId == doctorId);
+        slots.addAll(_rowsFromResponse(response.data)
+            .map(AppointmentSlot.fromJson));
+      }
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  Future<void> syncRemindersForCurrentPatient() async {
+    final patientId = _activePatientIdForCurrentUser;
+    if (patientId.isEmpty) return;
+    try {
+      final response = await ApiService.instance.getReminders(patientId);
+      reminders.removeWhere((reminder) => reminder.patientId == patientId);
+      reminders.addAll(_rowsFromResponse(response.data).map(Reminder.fromJson));
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  Future<void> syncVisitNotesForPatient(String patientId) async {
+    if (patientId.isEmpty) return;
+    try {
+      final response = await ApiService.instance.getVisitNotes(patientId);
+      visitNotes.removeWhere((note) => note.patientId == patientId);
+      visitNotes.addAll(_rowsFromResponse(response.data).map(VisitNote.fromJson));
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  Future<void> syncSuggestionsForPatient(String patientId) async {
+    if (patientId.isEmpty) return;
+    try {
+      final response = await ApiService.instance.getSuggestions(patientId: patientId);
+      suggestions.removeWhere((suggestion) => suggestion.patientId == patientId);
+      suggestions.addAll(
+          _rowsFromResponse(response.data).map(PatientSuggestion.fromJson));
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  Future<void> syncNotificationsForCurrentRole() async {
+    final activeRole = role;
+    if (activeRole == null) return;
+    try {
+      final response = await ApiService.instance.getNotifications(
+        role: activeRole.name,
+        targetAccountEmail:
+            currentAccountEmail.isEmpty ? null : currentAccountEmail,
       );
+      notifications
+        ..clear()
+        ..addAll(_rowsFromResponse(response.data).map(AppNotification.fromJson));
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  Future<void> syncBackendSnapshot() async {
+    await ensureAuthLoaded();
+    await syncClinicAdminData();
+    await syncSlotsForCurrentUser();
+    await syncRemindersForCurrentPatient();
+    final patientId = _activePatientIdForCurrentUser;
+    if (patientId.isNotEmpty) {
+      await syncVisitNotesForPatient(patientId);
+      await syncSuggestionsForPatient(patientId);
+    }
+    await syncNotificationsForCurrentRole();
+  }
 
   void _applyAccountSession(StoredAccount account) {
     session = Session(loggedIn: true, role: account.role, name: account.name);
