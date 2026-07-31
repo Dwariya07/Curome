@@ -49,6 +49,111 @@ class _EmailFormatter extends TextInputFormatter {
   }
 }
 
+class _SpecializationPickerSheet extends StatefulWidget {
+  const _SpecializationPickerSheet({
+    required this.options,
+    required this.selectedValue,
+    required this.accent,
+  });
+
+  final List<String> options;
+  final String selectedValue;
+  final Color accent;
+
+  @override
+  State<_SpecializationPickerSheet> createState() =>
+      _SpecializationPickerSheetState();
+}
+
+class _SpecializationPickerSheetState
+    extends State<_SpecializationPickerSheet> {
+  final _searchCtrl = TextEditingController();
+  String _query = '';
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final matches = widget.options
+        .where((option) => option.toLowerCase().contains(_query.toLowerCase()))
+        .toList();
+    return SafeArea(
+      child: AnimatedPadding(
+        duration: const Duration(milliseconds: 150),
+        padding: EdgeInsets.only(
+          left: 24,
+          right: 24,
+          top: 16,
+          bottom: MediaQuery.of(context).viewInsets.bottom + 16,
+        ),
+        child: SizedBox(
+          height: 460,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade300,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              const Text('Select your specialization',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _searchCtrl,
+                autofocus: true,
+                onChanged: (value) => setState(() => _query = value),
+                decoration: InputDecoration(
+                  hintText: 'Search specializations',
+                  prefixIcon: const Icon(Icons.search),
+                  filled: true,
+                  fillColor: Colors.white,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(AppSizes.radiusMd),
+                    borderSide: BorderSide(color: Colors.grey.shade200),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(AppSizes.radiusMd),
+                    borderSide: BorderSide(color: widget.accent, width: 2),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Expanded(
+                child: matches.isEmpty
+                    ? const Center(child: Text('No specializations found.'))
+                    : ListView.builder(
+                        itemCount: matches.length,
+                        itemBuilder: (context, index) {
+                          final option = matches[index];
+                          return ListTile(
+                            title: Text(option),
+                            trailing: widget.selectedValue == option
+                                ? Icon(Icons.check, color: widget.accent)
+                                : null,
+                            onTap: () => Navigator.pop(context, option),
+                          );
+                        },
+                      ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class SignUpScreen extends ConsumerStatefulWidget {
   const SignUpScreen({super.key});
 
@@ -68,7 +173,6 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
   final _passwordCtrl = TextEditingController();
   final _confirmCtrl = TextEditingController();
   final _specializationCtrl = TextEditingController();
-  final _specializationFocusNode = FocusNode();
   final _otherSpecializationCtrl = TextEditingController();
   final _otherSpecializationFocusNode = FocusNode();
   final _licenseCtrl = TextEditingController();
@@ -110,8 +214,6 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
     super.initState();
     _phoneFocusNode.addListener(_validatePhoneOnFocusChange);
     _emailFocusNode.addListener(_validateEmailOnFocusChange);
-    _specializationFocusNode
-        .addListener(_validateSpecializationOnFocusChange);
     _otherSpecializationFocusNode
         .addListener(_validateOtherSpecializationOnFocusChange);
     _licenseFocusNode.addListener(_validateLicenseOnFocusChange);
@@ -146,9 +248,6 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
       ..dispose();
     _emailFocusNode
       ..removeListener(_validateEmailOnFocusChange)
-      ..dispose();
-    _specializationFocusNode
-      ..removeListener(_validateSpecializationOnFocusChange)
       ..dispose();
     _otherSpecializationFocusNode
       ..removeListener(_validateOtherSpecializationOnFocusChange)
@@ -241,20 +340,6 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
         } else {
           _errors['license'] = error;
         }
-      }
-    });
-  }
-
-  void _validateSpecializationOnFocusChange() {
-    if (_isSelectingSpecialization) return;
-    setState(() {
-      if (_specializationFocusNode.hasFocus) {
-        _errors.remove('specialization');
-      } else if (_specializationCtrl.text.isEmpty) {
-        _errors['specialization'] =
-            'Please select your medical specialization.';
-      } else {
-        _errors.remove('specialization');
       }
     });
   }
@@ -655,15 +740,26 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
           const Text('Specialization',
               style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
           const SizedBox(height: 6),
-          TextField(
-            controller: _specializationCtrl,
-            focusNode: _specializationFocusNode,
-            readOnly: true,
-            showCursor: false,
-            enableInteractiveSelection: false,
-            onTap: _showSpecializationSelector,
-            decoration: _inputDec('Select your specialization').copyWith(
-              suffixIcon: const Icon(Icons.arrow_drop_down),
+          Semantics(
+            button: true,
+            label: 'Select your specialization',
+            child: Material(
+              color: Colors.transparent,
+              borderRadius: BorderRadius.circular(AppSizes.radiusMd),
+              child: InkWell(
+                onTap: _showSpecializationSelector,
+                borderRadius: BorderRadius.circular(AppSizes.radiusMd),
+                child: InputDecorator(
+                  isEmpty: _specializationCtrl.text.isEmpty,
+                  decoration: _inputDec('Select your specialization').copyWith(
+                    suffixIcon: const Icon(Icons.arrow_drop_down),
+                  ),
+                  child: _specializationCtrl.text.isEmpty
+                      ? null
+                      : Text(_specializationCtrl.text,
+                          style: const TextStyle(fontSize: 16)),
+                ),
+              ),
             ),
           ),
           if (_errors['specialization'] != null)
@@ -695,85 +791,15 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
 
   Future<void> _showSpecializationSelector() async {
     _isSelectingSpecialization = true;
-    final searchCtrl = TextEditingController();
     final selected = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
-      builder: (context) {
-        var query = '';
-        return StatefulBuilder(
-          builder: (context, setModalState) {
-            final matches = _specializationOptions
-                .where((option) =>
-                    option.toLowerCase().contains(query.toLowerCase()))
-                .toList();
-            return SafeArea(
-              child: Padding(
-                padding: EdgeInsets.only(
-                  left: 24,
-                  right: 24,
-                  top: 16,
-                  bottom: MediaQuery.of(context).viewInsets.bottom + 16,
-                ),
-                child: SizedBox(
-                  height: 460,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Center(
-                        child: Container(
-                          width: 36,
-                          height: 4,
-                          decoration: BoxDecoration(
-                            color: Colors.grey.shade300,
-                            borderRadius: BorderRadius.circular(2),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      const Text('Select your specialization',
-                          style: TextStyle(
-                              fontSize: 16, fontWeight: FontWeight.w600)),
-                      const SizedBox(height: 12),
-                      TextField(
-                        controller: searchCtrl,
-                        autofocus: true,
-                        onChanged: (value) =>
-                            setModalState(() => query = value),
-                        decoration: _inputDec('Search specializations').copyWith(
-                          prefixIcon: const Icon(Icons.search),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Expanded(
-                        child: matches.isEmpty
-                            ? const Center(
-                                child: Text('No specializations found.'),
-                              )
-                            : ListView.builder(
-                                itemCount: matches.length,
-                                itemBuilder: (context, index) {
-                                  final option = matches[index];
-                                  return ListTile(
-                                    title: Text(option),
-                                    trailing: _specializationCtrl.text == option
-                                        ? Icon(Icons.check, color: _accent)
-                                        : null,
-                                    onTap: () => Navigator.pop(context, option),
-                                  );
-                                },
-                              ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            );
-          },
-        );
-      },
+      builder: (_) => _SpecializationPickerSheet(
+        options: _specializationOptions,
+        selectedValue: _specializationCtrl.text,
+        accent: _accent,
+      ),
     );
-    searchCtrl.dispose();
     if (!mounted) return;
 
     _isSelectingSpecialization = false;
