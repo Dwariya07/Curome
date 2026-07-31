@@ -5,6 +5,50 @@ import 'package:curome/state/app_state.dart';
 import 'package:curome/constants/constants.dart';
 import 'package:curome/models/models.dart';
 
+class _NmcLicenseFormatter extends TextInputFormatter {
+  static const _prefix = 'NMC-';
+
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    final raw = newValue.text.trim();
+    final hasPrefix = raw.toUpperCase().startsWith(_prefix);
+    final numericStart = hasPrefix ? _prefix.length : 0;
+    final numeric = raw.substring(numericStart).replaceAll(RegExp(r'[^0-9]'), '');
+    final cursor = newValue.selection.extentOffset.clamp(0, raw.length).toInt();
+    final digitsBeforeCursor = raw
+        .substring(numericStart, cursor < numericStart ? numericStart : cursor)
+        .replaceAll(RegExp(r'[^0-9]'), '')
+        .length;
+    final value = '$_prefix$numeric';
+
+    return TextEditingValue(
+      text: value,
+      selection: TextSelection.collapsed(
+        offset: (_prefix.length + digitsBeforeCursor)
+            .clamp(_prefix.length, value.length)
+            .toInt(),
+      ),
+    );
+  }
+}
+
+class _EmailFormatter extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    final value = newValue.text.trim().toLowerCase();
+    return TextEditingValue(
+      text: value,
+      selection: TextSelection.collapsed(offset: value.length),
+    );
+  }
+}
+
 class SignUpScreen extends ConsumerStatefulWidget {
   const SignUpScreen({super.key});
 
@@ -20,10 +64,12 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
   final _phoneCtrl = TextEditingController();
   final _phoneFocusNode = FocusNode();
   final _emailCtrl = TextEditingController();
+  final _emailFocusNode = FocusNode();
   final _passwordCtrl = TextEditingController();
   final _confirmCtrl = TextEditingController();
   final _specializationCtrl = TextEditingController();
   final _licenseCtrl = TextEditingController();
+  final _licenseFocusNode = FocusNode();
   final _linkedPatientCtrl = TextEditingController();
   final _otherSymptomsCtrl = TextEditingController();
   final Set<String> _selectedSymptoms = {};
@@ -46,6 +92,8 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
   void initState() {
     super.initState();
     _phoneFocusNode.addListener(_validatePhoneOnFocusChange);
+    _emailFocusNode.addListener(_validateEmailOnFocusChange);
+    _licenseFocusNode.addListener(_validateLicenseOnFocusChange);
   }
 
   @override
@@ -74,6 +122,12 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
     _phoneFocusNode
       ..removeListener(_validatePhoneOnFocusChange)
       ..dispose();
+    _emailFocusNode
+      ..removeListener(_validateEmailOnFocusChange)
+      ..dispose();
+    _licenseFocusNode
+      ..removeListener(_validateLicenseOnFocusChange)
+      ..dispose();
     super.dispose();
   }
 
@@ -88,6 +142,22 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
   String? _nepalPhoneError(String value) {
     if (!RegExp(r'^(97|98)\d{8}$').hasMatch(value)) {
       return 'Please enter a valid 10-digit Nepal mobile number.';
+    }
+    return null;
+  }
+
+  String? _emailError(String value) {
+    final email = value.trim().toLowerCase();
+    if (!RegExp(r'^[a-z0-9._+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+$')
+        .hasMatch(email)) {
+      return 'Please enter a valid email address (for example, name@example.com).';
+    }
+    return null;
+  }
+
+  String? _licenseError(String value) {
+    if (!RegExp(r'^NMC-\d{1,5}$').hasMatch(value.trim())) {
+      return 'Please enter a valid Nepal Medical Council (NMC) license number.';
     }
     return null;
   }
@@ -107,6 +177,56 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
     });
   }
 
+  void _validateEmailOnFocusChange() {
+    setState(() {
+      if (_emailFocusNode.hasFocus) {
+        _errors.remove('email');
+      } else {
+        final error = _emailError(_emailCtrl.text);
+        if (error == null) {
+          _errors.remove('email');
+        } else {
+          _errors['email'] = error;
+        }
+      }
+    });
+  }
+
+  void _validateLicenseOnFocusChange() {
+    setState(() {
+      if (_licenseFocusNode.hasFocus) {
+        if (_licenseCtrl.text.isEmpty) {
+          _licenseCtrl.value = const TextEditingValue(
+            text: 'NMC-',
+            selection: TextSelection.collapsed(offset: 4),
+          );
+        } else {
+          _licenseCtrl.selection = const TextSelection.collapsed(offset: 4);
+        }
+        _errors.remove('license');
+      } else {
+        final error = _licenseError(_licenseCtrl.text);
+        if (error == null) {
+          _errors.remove('license');
+        } else {
+          _errors['license'] = error;
+        }
+      }
+    });
+  }
+
+  void _clearEmailErrorWhenValid(String value) {
+    if (_errors['email'] != null && _emailError(value) == null) {
+      setState(() => _errors.remove('email'));
+    }
+  }
+
+  void _clearLicenseErrorWhenValid(String value) {
+    if (_errors['license'] != null && _licenseError(value) == null) {
+      setState(() => _errors.remove('license'));
+    }
+  }
+
   Future<void> _submit() async {
     final errors = <String, String>{};
     if (_nameCtrl.text.trim().isEmpty) {
@@ -119,19 +239,19 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
     if (_gender == null) errors['gender'] = 'Please select a gender.';
     final phoneError = _nepalPhoneError(_phoneCtrl.text);
     if (phoneError != null) errors['phone'] = phoneError;
-    final email = _emailCtrl.text.trim();
-    if (email.isEmpty) {
-      errors['email'] = 'Email is required.';
-    } else if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
-      errors['email'] = 'Please enter a valid email.';
-    }
+    final email = _emailCtrl.text.trim().toLowerCase();
+    _emailCtrl.value = TextEditingValue(
+      text: email,
+      selection: TextSelection.collapsed(offset: email.length),
+    );
+    final emailError = _emailError(email);
+    if (emailError != null) errors['email'] = emailError;
     if (_role == Role.doctor) {
       if (_specializationCtrl.text.trim().isEmpty) {
         errors['specialization'] = 'Specialization is required.';
       }
-      if (_licenseCtrl.text.trim().isEmpty) {
-        errors['license'] = 'License number is required.';
-      }
+      final licenseError = _licenseError(_licenseCtrl.text);
+      if (licenseError != null) errors['license'] = licenseError;
     }
     if (_role == Role.caregiver) {
       if (_linkedPatientCtrl.text.trim().isEmpty) {
@@ -293,18 +413,14 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
                       _genderPicker(),
                       if (_errors['gender'] != null) _err(_errors['gender']!),
                       _phoneField(),
-                      _field('Email Address', _emailCtrl, 'henry@email.com',
-                          type: TextInputType.emailAddress,
-                          error: _errors['email']),
+                      _emailField(),
 
                       // Doctor-specific
                       if (_role == Role.doctor) ...[
                         _field('Specialization', _specializationCtrl,
                             'e.g. Neurology, Geriatrics',
                             error: _errors['specialization']),
-                        _field(
-                            'License Number', _licenseCtrl, 'e.g. NMC-123456',
-                            error: _errors['license']),
+                        _licenseField(),
                       ],
 
                       // Caregiver-specific
@@ -520,6 +636,57 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
     );
   }
 
+  Widget _emailField() {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('Email Address',
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 6),
+          TextField(
+            controller: _emailCtrl,
+            focusNode: _emailFocusNode,
+            keyboardType: TextInputType.emailAddress,
+            autocorrect: false,
+            enableSuggestions: false,
+            inputFormatters: [_EmailFormatter()],
+            onChanged: _clearEmailErrorWhenValid,
+            decoration: _inputDec('henry@email.com'),
+          ),
+          if (_emailFocusNode.hasFocus) _hint('Example: name@example.com'),
+          if (_errors['email'] != null) _err(_errors['email']!),
+        ],
+      ),
+    );
+  }
+
+  Widget _licenseField() {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('License Number',
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 6),
+          TextField(
+            controller: _licenseCtrl,
+            focusNode: _licenseFocusNode,
+            keyboardType: TextInputType.number,
+            inputFormatters: [_NmcLicenseFormatter()],
+            onChanged: _clearLicenseErrorWhenValid,
+            decoration: _inputDec('NMC-123456'),
+          ),
+          if (_licenseFocusNode.hasFocus)
+            _hint('Enter your Nepal Medical Council license number.'),
+          if (_errors['license'] != null) _err(_errors['license']!),
+        ],
+      ),
+    );
+  }
+
   Widget _passwordField(
     String label,
     TextEditingController ctrl,
@@ -593,6 +760,12 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
         padding: const EdgeInsets.only(top: 4),
         child:
             Text(msg, style: const TextStyle(color: Colors.red, fontSize: 12)),
+      );
+
+  Widget _hint(String msg) => Padding(
+        padding: const EdgeInsets.only(top: 4),
+        child: Text(msg,
+            style: TextStyle(fontSize: 11, color: Colors.grey.shade500)),
       );
 
   InputDecoration _inputDec(String hint) => InputDecoration(
