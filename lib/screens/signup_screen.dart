@@ -68,11 +68,15 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
   final _passwordCtrl = TextEditingController();
   final _confirmCtrl = TextEditingController();
   final _specializationCtrl = TextEditingController();
+  final _specializationFocusNode = FocusNode();
+  final _otherSpecializationCtrl = TextEditingController();
+  final _otherSpecializationFocusNode = FocusNode();
   final _licenseCtrl = TextEditingController();
   final _licenseFocusNode = FocusNode();
   final _linkedPatientCtrl = TextEditingController();
   final _otherSymptomsCtrl = TextEditingController();
   final Set<String> _selectedSymptoms = {};
+  bool _isSelectingSpecialization = false;
 
   static const _symptomOptions = [
     'Memory lapses',
@@ -80,6 +84,19 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
     'Mood swings',
     'Sleep disturbances',
     'Aggression/agitation',
+    'Other',
+  ];
+
+  static const _specializationOptions = [
+    'General Practice',
+    'Family Medicine',
+    'Internal Medicine',
+    'Geriatric Medicine',
+    'Neurology',
+    'Psychiatry',
+    'Rehabilitation Medicine',
+    'Emergency Medicine',
+    'Palliative Care',
     'Other',
   ];
 
@@ -93,6 +110,10 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
     super.initState();
     _phoneFocusNode.addListener(_validatePhoneOnFocusChange);
     _emailFocusNode.addListener(_validateEmailOnFocusChange);
+    _specializationFocusNode
+        .addListener(_validateSpecializationOnFocusChange);
+    _otherSpecializationFocusNode
+        .addListener(_validateOtherSpecializationOnFocusChange);
     _licenseFocusNode.addListener(_validateLicenseOnFocusChange);
   }
 
@@ -113,6 +134,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
       _passwordCtrl,
       _confirmCtrl,
       _specializationCtrl,
+      _otherSpecializationCtrl,
       _licenseCtrl,
       _linkedPatientCtrl,
       _otherSymptomsCtrl,
@@ -124,6 +146,12 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
       ..dispose();
     _emailFocusNode
       ..removeListener(_validateEmailOnFocusChange)
+      ..dispose();
+    _specializationFocusNode
+      ..removeListener(_validateSpecializationOnFocusChange)
+      ..dispose();
+    _otherSpecializationFocusNode
+      ..removeListener(_validateOtherSpecializationOnFocusChange)
       ..dispose();
     _licenseFocusNode
       ..removeListener(_validateLicenseOnFocusChange)
@@ -161,6 +189,8 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
     }
     return null;
   }
+
+  bool get _isOtherSpecialization => _specializationCtrl.text == 'Other';
 
   void _validatePhoneOnFocusChange() {
     setState(() {
@@ -215,6 +245,34 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
     });
   }
 
+  void _validateSpecializationOnFocusChange() {
+    if (_isSelectingSpecialization) return;
+    setState(() {
+      if (_specializationFocusNode.hasFocus) {
+        _errors.remove('specialization');
+      } else if (_specializationCtrl.text.isEmpty) {
+        _errors['specialization'] =
+            'Please select your medical specialization.';
+      } else {
+        _errors.remove('specialization');
+      }
+    });
+  }
+
+  void _validateOtherSpecializationOnFocusChange() {
+    if (!_isOtherSpecialization) return;
+    setState(() {
+      if (_otherSpecializationFocusNode.hasFocus) {
+        _errors.remove('otherSpecialization');
+      } else if (_otherSpecializationCtrl.text.trim().isEmpty) {
+        _errors['otherSpecialization'] =
+            'Please enter your medical specialization.';
+      } else {
+        _errors.remove('otherSpecialization');
+      }
+    });
+  }
+
   void _clearEmailErrorWhenValid(String value) {
     if (_errors['email'] != null && _emailError(value) == null) {
       setState(() => _errors.remove('email'));
@@ -248,7 +306,18 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
     if (emailError != null) errors['email'] = emailError;
     if (_role == Role.doctor) {
       if (_specializationCtrl.text.trim().isEmpty) {
-        errors['specialization'] = 'Specialization is required.';
+        errors['specialization'] = 'Please select your medical specialization.';
+      }
+      if (_isOtherSpecialization) {
+        final otherSpecialization = _otherSpecializationCtrl.text.trim();
+        _otherSpecializationCtrl.value = TextEditingValue(
+          text: otherSpecialization,
+          selection: TextSelection.collapsed(offset: otherSpecialization.length),
+        );
+        if (otherSpecialization.isEmpty) {
+          errors['otherSpecialization'] =
+              'Please enter your medical specialization.';
+        }
       }
       final licenseError = _licenseError(_licenseCtrl.text);
       if (licenseError != null) errors['license'] = licenseError;
@@ -294,7 +363,9 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
       phone: '+977${_phoneCtrl.text}',
       specialization: _specializationCtrl.text.trim().isEmpty
           ? null
-          : _specializationCtrl.text.trim(),
+          : _isOtherSpecialization
+              ? _otherSpecializationCtrl.text.trim()
+              : _specializationCtrl.text.trim(),
       licenseNumber:
           _licenseCtrl.text.trim().isEmpty ? null : _licenseCtrl.text.trim(),
       linkedPatientId: _linkedPatientCtrl.text.trim().isEmpty
@@ -417,9 +488,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
 
                       // Doctor-specific
                       if (_role == Role.doctor) ...[
-                        _field('Specialization', _specializationCtrl,
-                            'e.g. Neurology, Geriatrics',
-                            error: _errors['specialization']),
+                        _specializationField(),
                         _licenseField(),
                       ],
 
@@ -575,6 +644,161 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
         ],
       ),
     );
+  }
+
+  Widget _specializationField() {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('Specialization',
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 6),
+          TextField(
+            controller: _specializationCtrl,
+            focusNode: _specializationFocusNode,
+            readOnly: true,
+            showCursor: false,
+            enableInteractiveSelection: false,
+            onTap: _showSpecializationSelector,
+            decoration: _inputDec('Select your specialization').copyWith(
+              suffixIcon: const Icon(Icons.arrow_drop_down),
+            ),
+          ),
+          if (_errors['specialization'] != null)
+            _err(_errors['specialization']!),
+          if (_isOtherSpecialization) ...[
+            const SizedBox(height: 14),
+            const Text('Please specify your specialization',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 6),
+            TextField(
+              controller: _otherSpecializationCtrl,
+              focusNode: _otherSpecializationFocusNode,
+              textCapitalization: TextCapitalization.words,
+              onChanged: (value) {
+                if (_errors['otherSpecialization'] != null &&
+                    value.trim().isNotEmpty) {
+                  setState(() => _errors.remove('otherSpecialization'));
+                }
+              },
+              decoration: _inputDec('Enter your specialization'),
+            ),
+            if (_errors['otherSpecialization'] != null)
+              _err(_errors['otherSpecialization']!),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Future<void> _showSpecializationSelector() async {
+    _isSelectingSpecialization = true;
+    final searchCtrl = TextEditingController();
+    final selected = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      builder: (context) {
+        var query = '';
+        return StatefulBuilder(
+          builder: (context, setModalState) {
+            final matches = _specializationOptions
+                .where((option) =>
+                    option.toLowerCase().contains(query.toLowerCase()))
+                .toList();
+            return SafeArea(
+              child: Padding(
+                padding: EdgeInsets.only(
+                  left: 24,
+                  right: 24,
+                  top: 16,
+                  bottom: MediaQuery.of(context).viewInsets.bottom + 16,
+                ),
+                child: SizedBox(
+                  height: 460,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Center(
+                        child: Container(
+                          width: 36,
+                          height: 4,
+                          decoration: BoxDecoration(
+                            color: Colors.grey.shade300,
+                            borderRadius: BorderRadius.circular(2),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      const Text('Select your specialization',
+                          style: TextStyle(
+                              fontSize: 16, fontWeight: FontWeight.w600)),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: searchCtrl,
+                        autofocus: true,
+                        onChanged: (value) =>
+                            setModalState(() => query = value),
+                        decoration: _inputDec('Search specializations').copyWith(
+                          prefixIcon: const Icon(Icons.search),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Expanded(
+                        child: matches.isEmpty
+                            ? const Center(
+                                child: Text('No specializations found.'),
+                              )
+                            : ListView.builder(
+                                itemCount: matches.length,
+                                itemBuilder: (context, index) {
+                                  final option = matches[index];
+                                  return ListTile(
+                                    title: Text(option),
+                                    trailing: _specializationCtrl.text == option
+                                        ? Icon(Icons.check, color: _accent)
+                                        : null,
+                                    onTap: () => Navigator.pop(context, option),
+                                  );
+                                },
+                              ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+    searchCtrl.dispose();
+    if (!mounted) return;
+
+    _isSelectingSpecialization = false;
+    setState(() {
+      if (selected != null) {
+        final wasOther = _isOtherSpecialization;
+        _specializationCtrl.text = selected;
+        if (wasOther && !_isOtherSpecialization) {
+          _otherSpecializationCtrl.clear();
+          _otherSpecializationFocusNode.unfocus();
+          _errors.remove('otherSpecialization');
+        }
+      }
+      if (_specializationCtrl.text.isEmpty) {
+        _errors['specialization'] =
+            'Please select your medical specialization.';
+      } else {
+        _errors.remove('specialization');
+      }
+    });
+    if (selected == 'Other') {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _otherSpecializationFocusNode.requestFocus();
+      });
+    }
   }
 
   Widget _phoneField() {
